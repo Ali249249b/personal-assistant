@@ -322,6 +322,15 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
+class ChatPage extends StatefulWidget {
+  final bool urdu;
+
+  const ChatPage({super.key, required this.urdu});
+
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
 class _ChatPageState extends State<ChatPage> {
   final controller = TextEditingController();
   final messages = <Map<String, dynamic>>[];
@@ -466,6 +475,183 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class ToolsPage extends StatelessWidget {
+  final bool urdu;
+
+  const ToolsPage({super.key, required this.urdu});
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = urdu
+        ? ['تصویر بنانا', 'ویڈیو بنانا', 'ترجمہ', 'ای میل اور تحریر', 'یاد دہانیاں', 'انٹرنیٹ سرچ']
+        : ['Image creation', 'Video creation', 'Translation', 'Email & writing', 'Reminders', 'Web search'];
+
+    final icons = [
+      Icons.image,
+      Icons.movie,
+      Icons.translate,
+      Icons.edit_document,
+      Icons.notifications,
+      Icons.travel_explore,
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          urdu ? 'تمام ٹولز' : 'All tools',
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        ...List.generate(
+          labels.length,
+          (i) => Card(
+            color: const Color(0xFF142238),
+            child: ListTile(
+              leading: Icon(icons[i], color: const Color(0xFF62CFF8)),
+              title: Text(labels[i]),
+              trailing: const Icon(Icons.lock_outline, size: 18),
+              subtitle: Text(
+                urdu ? 'اگلے مرحلے میں فعال ہوگا' : 'Will be enabled in a future step',
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class SettingsPage extends StatelessWidget {
+  final bool urdu;
+  final VoidCallback onLanguage;
+
+  const SettingsPage({
+    super.key,
+    required this.urdu,
+    required this.onLanguage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          urdu ? 'سیٹنگز' : 'Settings',
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          color: const Color(0xFF142238),
+          child: ListTile(
+            leading: const Icon(Icons.language, color: Color(0xFF62CFF8)),
+            title: Text(urdu ? 'زبان تبدیل کریں' : 'Change language'),
+            subtitle: const Text('Urdu / English'),
+            trailing: const Icon(Icons.swap_horiz),
+            onTap: onLanguage,
+          ),
+        ),
+        Card(
+          color: const Color(0xFF142238),
+          child: ListTile(
+            leading: const Icon(Icons.account_circle_outlined, color: Color(0xFF62CFF8)),
+            title: Text(urdu ? 'اکاؤنٹ' : 'Account'),
+            subtitle: Text(
+              urdu ? 'لاگ اِن فیچر بعد میں شامل ہوگا' : 'Sign-in will be added later',
+            ),
+          ),
+        ),
+        Card(
+          color: const Color(0xFF142238),
+          child: ListTile(
+            leading: const Icon(Icons.info_outline, color: Color(0xFF62CFF8)),
+            title: Text(urdu ? 'ایپ کے بارے میں' : 'About'),
+            subtitle: const Text('Personal Assistant • Version 1.0.0'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class FeaturePage extends StatelessWidget {
+  final bool urdu;
+  final int index;
+
+  const FeaturePage({
+    super.key,
+    required this.urdu,
+    required this.index,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final titlesUr = [
+      'AI چیٹ',
+      'وائس اسسٹنٹ',
+      'امیج اسٹوڈیو',
+      'ویڈیو اسٹوڈیو',
+      'ویب سرچ',
+      'یاد دہانیاں',
+    ];
+
+    final titlesEn = [
+      'AI Chat',
+      'Voice Assistant',
+      'Image Studio',
+      'Video Studio',
+      'Web Search',
+      'Reminders',
+    ];
+
+    final icons = [
+      Icons.chat,
+      Icons.mic,
+      Icons.image,
+      Icons.video_library,
+      Icons.search,
+      Icons.alarm,
+    ];
+
+    final title = urdu ? titlesUr[index] : titlesEn[index];
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icons[index], size: 70, color: const Color(0xFF62CFF8)),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                urdu
+                    ? 'یہ فیچر اگلے مرحلے میں فعال کیا جائے گا۔'
+                    : 'This feature will be activated in the next step.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 25),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.arrow_back),
+                label: Text(urdu ? 'واپس جائیں' : 'Go Back'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
