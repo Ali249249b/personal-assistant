@@ -57,7 +57,21 @@ class MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(urdu: urdu),
+      HomePage(
+  urdu: urdu,
+  onOpen: (i) {
+    if (i == 0) {
+      onTab(1);
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FeaturePage(urdu: urdu, index: i),
+        ),
+      );
+    }
+  },
+), 
       ChatPage(urdu: urdu),
       ToolsPage(urdu: urdu),
       SettingsPage(urdu: urdu, onLanguage: onLanguage),
@@ -97,10 +111,17 @@ class MainShell extends StatelessWidget {
 }
 
 class HomePage extends StatelessWidget {
-  final bool urdu;
-  const HomePage({super.key, required this.urdu});
-  String t(String en, String ur) => urdu ? ur : en;
+  
+final bool urdu;
+final ValueChanged<int> onOpen;
 
+const HomePage({
+  super.key,
+  required this.urdu,
+  required this.onOpen,
+});
+
+String t(String en, String ur) => urdu ? ur : en;
   @override
   Widget build(BuildContext context) {
     final items = [
@@ -141,7 +162,33 @@ class HomePage extends StatelessWidget {
         itemCount: items.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.18),
-        itemBuilder: (context, i) => Container(
+        
+itemBuilder: (context, i) => InkWell(
+  onTap: () => onOpen(i),
+  borderRadius: BorderRadius.circular(18),
+  child: Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: const Color(0xFF121E30),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFF24364D)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(items[i].$1, color: const Color(0xFF62CFF8), size: 28),
+        const SizedBox(height: 10),
+        Text(items[i].$2,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(items[i].$3,
+            style: const TextStyle(color: Colors.white60, fontSize: 11)),
+      ],
+    ),
+  ),
+),
+
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             color: const Color(0xFF121E30),
@@ -283,3 +330,86 @@ class SettingsPage extends StatelessWidget {
       subtitle: const Text('Personal Assistant • Version 1.0.0'))),
   ]);
 }
+class FeaturePage extends StatelessWidget {
+  final bool urdu;
+  final int index;
+
+  const FeaturePage({
+    super.key,
+    required this.urdu,
+    required this.index,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final titlesUr = [
+      'AI چیٹ',
+      'وائس اسسٹنٹ',
+      'امیج اسٹوڈیو',
+      'ویڈیو اسٹوڈیو',
+      'ویب سرچ',
+      'یاد دہانیاں',
+    ];
+
+    final titlesEn = [
+      'AI Chat',
+      'Voice Assistant',
+      'Image Studio',
+      'Video Studio',
+      'Web Search',
+      'Reminders',
+    ];
+
+    final icons = [
+      Icons.chat,
+      Icons.mic,
+      Icons.image,
+      Icons.video_library,
+      Icons.search,
+      Icons.alarm,
+    ];
+
+    final title = urdu ? titlesUr[index] : titlesEn[index];
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icons[index],
+                size: 70,
+                color: const Color(0xFF62CFF8),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                urdu
+                    ? 'یہ فیچر اگلے مرحلے میں فعال کیا جائے گا۔'
+                    : 'This feature will be activated in the next step.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 25),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.arrow_back),
+                label: Text(urdu ? 'واپس جائیں' : 'Go Back'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+} 
