@@ -20,6 +20,11 @@ jobs:
         with:
           channel: stable
 
+      - name: Generate Android Platform
+        run: |
+          rm -rf android
+          flutter create --platforms=android --project-name personal_assistant --org com.example .
+
       - name: Install dependencies
         run: flutter pub get
 
