@@ -111,45 +111,163 @@ class MainShell extends StatelessWidget {
 }
 
 class HomePage extends StatelessWidget {
-  
-final bool urdu;
-final ValueChanged<int> onOpen;
+  final bool urdu;
+  final ValueChanged<int> onOpen;
 
-const HomePage({
-  super.key,
-  required this.urdu,
-  required this.onOpen,
-});
+  const HomePage({
+    super.key,
+    required this.urdu,
+    required this.onOpen,
+  });
 
-String t(String en, String ur) => urdu ? ur : en;
+  String t(String en, String ur) => urdu ? ur : en;
+
   @override
   Widget build(BuildContext context) {
     final items = [
-      (Icons.chat_bubble_outline, t('AI Chat', 'AI چیٹ'), t('Ask anything', 'کچھ بھی پوچھیں')),
-      (Icons.mic_none, t('Voice Assistant', 'وائس اسسٹنٹ'), t('Talk to your assistant', 'آواز سے بات کریں')),
-      (Icons.image_outlined, t('Image Studio', 'امیج اسٹوڈیو'), t('Create and edit images', 'تصاویر بنائیں اور ایڈٹ کریں')),
-      (Icons.video_library_outlined, t('Video Studio', 'ویڈیو اسٹوڈیو'), t('Plan AI videos', 'AI ویڈیوز تیار کریں')),
-      (Icons.search, t('Web Search', 'ویب سرچ'), t('Find information online', 'انٹرنیٹ پر معلومات تلاش کریں')),
-      (Icons.alarm, t('Reminders', 'یاد دہانیاں'), t('Remember important tasks', 'اہم کام یاد رکھیں')),
+      (Icons.chat_bubble_outline, t('AI Chat', 'AI چیٹ'),
+          t('Ask anything', 'کچھ بھی پوچھیں')),
+      (Icons.mic_none, t('Voice Assistant', 'وائس اسسٹنٹ'),
+          t('Talk to your assistant', 'آواز سے بات کریں')),
+      (Icons.image_outlined, t('Image Studio', 'امیج اسٹوڈیو'),
+          t('Create and edit images', 'تصاویر بنائیں اور ایڈٹ کریں')),
+      (Icons.video_library_outlined, t('Video Studio', 'ویڈیو اسٹوڈیو'),
+          t('Plan AI videos', 'AI ویڈیوز تیار کریں')),
+      (Icons.search, t('Web Search', 'ویب سرچ'),
+          t('Find information online', 'معلومات تلاش کریں')),
+      (Icons.alarm, t('Reminders', 'یاد دہانیاں'),
+          t('Remember important tasks', 'اہم کام یاد رکھیں')),
     ];
-    return ListView(padding: const EdgeInsets.all(18), children: [
-      Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(colors: [Color(0xFF173C59), Color(0xFF14243A)]),
-          border: Border.all(color: const Color(0xFF28516A)),
+
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [
+                Color(0xFF173C59),
+                Color(0xFF14243A)
+              ],
+            ),
+            border: Border.all(color: Color(0xFF28516A)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.auto_awesome,
+                size: 34,
+                color: Color(0xFF69D5FF),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                t(
+                  'Hello! How can I help you?',
+                  'السلام علیکم! میں آپ کی کیا مدد کر سکتا ہوں؟',
+                ),
+                style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t(
+                  'Your personal AI workspace',
+                  'آپ کا ذاتی AI اسسٹنٹ',
+                ),
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 16),
+              const _StatusChip(),
+            ],
+          ),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.auto_awesome, size: 34, color: Color(0xFF69D5FF)),
-          const SizedBox(height: 16),
-          Text(t('Hello! How can I help you?', 'السلام علیکم! میں آپ کی کیا مدد کر سکتا ہوں؟'),
-            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(t('Your personal AI workspace', 'آپ کا ذاتی AI اسسٹنٹ'),
-            style: const TextStyle(color: Colors.white70)),
-          const SizedBox(height: 16),
-          const _StatusChip(),
+
+        const SizedBox(height: 24),
+
+        Text(
+          t('Your assistant tools', 'آپ کے اسسٹنٹ کے ٹولز'),
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate:
+              const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.18,
+          ),
+          itemBuilder: (context, i) => InkWell(
+            onTap: () => onOpen(i),
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: const Color(0xFF121E30),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFF24364D),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    items[i].$1,
+                    color: const Color(0xFF62CFF8),
+                    size: 28,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    items[i].$2,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    items[i].$3,
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        const Text(
+          'Starter version • AI connection will be added in the next setup step.',
+          style: TextStyle(
+            color: Colors.white54,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+
+
         ]),
       ),
       const SizedBox(height: 24),
