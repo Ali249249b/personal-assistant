@@ -389,8 +389,8 @@ class _ChatPageState extends State<ChatPage> {
         messages.add({
           'user': false,
           'text': widget.urdu
-              ? 'سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔'
-              : 'Could not connect to server. Please try again.',
+    ? 'کنکشن کی خرابی: $e'
+    : 'Connection error: $e',
         });
       });
     } finally {
