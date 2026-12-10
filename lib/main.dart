@@ -182,12 +182,7 @@ itemBuilder: (context, i) => InkWell(
         Text(items[i].$2,
             style: const TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        Text(items[i].$3,
-            style: const TextStyle(color: Colors.white60, fontSize: 11)),
-      ],
-    ),
-  ),
-),
+        
 
           itemBuilder: (context, i) => InkWell(
   onTap: () => onOpen(i),
