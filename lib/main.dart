@@ -9,8 +9,7 @@ class PersonalAssistantApp extends StatefulWidget {
   const PersonalAssistantApp({super.key});
 
   @override
-  State<PersonalAssistantApp> createState() =>
-      _PersonalAssistantAppState();
+  State<PersonalAssistantApp> createState() => _PersonalAssistantAppState();
 }
 
 class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
@@ -31,14 +30,15 @@ class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
           brightness: Brightness.dark,
         ),
       ),
-      home: Directionality(
+      builder: (context, child) => Directionality(
         textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
-        child: MainShell(
-          urdu: urdu,
-          tab: tab,
-          onLanguage: () => setState(() => urdu = !urdu),
-          onTab: (v) => setState(() => tab = v),
-        ),
+        child: child!,
+      ),
+      home: MainShell(
+        urdu: urdu,
+        tab: tab,
+        onLanguage: () => setState(() => urdu = !urdu),
+        onTab: (v) => setState(() => tab = v),
       ),
     );
   }
@@ -72,10 +72,7 @@ class MainShell extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => FeaturePage(
-                  urdu: urdu,
-                  index: i,
-                ),
+                builder: (_) => FeaturePage(urdu: urdu, index: i),
               ),
             );
           }
@@ -83,10 +80,7 @@ class MainShell extends StatelessWidget {
       ),
       ChatPage(urdu: urdu),
       ToolsPage(urdu: urdu),
-      SettingsPage(
-        urdu: urdu,
-        onLanguage: onLanguage,
-      ),
+      SettingsPage(urdu: urdu, onLanguage: onLanguage),
     ];
 
     return Scaffold(
@@ -175,10 +169,7 @@ class HomePage extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: const LinearGradient(
-              colors: [
-                Color(0xFF173C59),
-                Color(0xFF14243A),
-              ],
+              colors: [Color(0xFF173C59), Color(0xFF14243A)],
             ),
             border: Border.all(color: const Color(0xFF28516A)),
           ),
@@ -203,10 +194,7 @@ class HomePage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                t(
-                  'Your personal AI workspace',
-                  'آپ کا ذاتی AI اسسٹنٹ',
-                ),
+                t('Your personal AI workspace', 'آپ کا ذاتی AI اسسٹنٹ'),
                 style: const TextStyle(color: Colors.white70),
               ),
               const SizedBox(height: 16),
@@ -217,18 +205,14 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: 24),
         Text(
           t('Your assistant tools', 'آپ کے اسسٹنٹ کے ٹولز'),
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: items.length,
-          gridDelegate:
-              const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
@@ -243,9 +227,7 @@ class HomePage extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFF121E30),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0xFF24364D),
-                  ),
+                  border: Border.all(color: const Color(0xFF24364D)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,9 +241,7 @@ class HomePage extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       items[i][1] as String,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -280,10 +260,7 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: 16),
         const Text(
           'Starter version • AI connection will be added in the next setup step.',
-          style: TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: Colors.white54, fontSize: 12),
         ),
       ],
     );
@@ -296,10 +273,7 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xFF204B47),
         borderRadius: BorderRadius.circular(30),
@@ -307,11 +281,7 @@ class _StatusChip extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.check_circle,
-            color: Color(0xFF71E0B0),
-            size: 15,
-          ),
+          Icon(Icons.check_circle, color: Color(0xFF71E0B0), size: 15),
           SizedBox(width: 6),
           Text(
             'Your assistant is ready to set up',
@@ -333,17 +303,28 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> {
-  final controller = TextEditingController();
-  final messages = [];
- 
-
+  final TextEditingController controller = TextEditingController();
+  final ScrollController scroll = ScrollController();
+  final List<Map<String, dynamic>> messages = [];
 
   bool loading = false;
 
   @override
   void dispose() {
     controller.dispose();
+    scroll.dispose();
     super.dispose();
+  }
+
+  void scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!scroll.hasClients) return;
+      scroll.animateTo(
+        scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   Future<void> send() async {
@@ -359,6 +340,9 @@ class _ChatPageState extends State<ChatPage> {
       });
       controller.clear();
     });
+    scrollToBottom();
+
+    String reply;
 
     try {
       final response = await http
@@ -371,40 +355,23 @@ class _ChatPageState extends State<ChatPage> {
           )
           .timeout(const Duration(seconds: 60));
 
-      final data = jsonDecode(response.body);
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
 
-      final reply = response.statusCode == 200
-          ? data['reply'] ?? 'No response'
-          : data['error'] ?? 'Server error';
-
-      if (!mounted) return;
-
-      setState(() {
-        messages.removeLast();
-        messages.add({
-          'user': false,
-          'text': reply.toString(),
-        });
-      });
+      reply = response.statusCode == 200
+          ? (data['reply'] ?? 'No response').toString()
+          : (data['error'] ?? 'Server error').toString();
     } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        messages.removeLast();
-        messages.add({
-          'user': false,
-          'text': widget.urdu
-              ? 'کنکشن کی خرابی: $e'
-              : 'Connection error: $e',
-        });
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
-      }
+      reply = widget.urdu ? 'کنکشن کی خرابی: $e' : 'Connection error: $e';
     }
+
+    if (!mounted) return;
+
+    setState(() {
+      messages.removeLast();
+      messages.add({'user': false, 'text': reply});
+      loading = false;
+    });
+    scrollToBottom();
   }
 
   @override
@@ -422,6 +389,7 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 )
               : ListView.builder(
+                  controller: scroll,
                   padding: const EdgeInsets.all(14),
                   itemCount: messages.length,
                   itemBuilder: (context, i) {
@@ -492,8 +460,22 @@ class ToolsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = urdu
-        ? ['تصویر بنانا', 'ویڈیو بنانا', 'ترجمہ', 'ای میل اور تحریر', 'یاد دہانیاں', 'انٹرنیٹ سرچ']
-        : ['Image creation', 'Video creation', 'Translation', 'Email & writing', 'Reminders', 'Web search'];
+        ? [
+            'تصویر بنانا',
+            'ویڈیو بنانا',
+            'ترجمہ',
+            'ای میل اور تحریر',
+            'یاد دہانیاں',
+            'انٹرنیٹ سرچ',
+          ]
+        : [
+            'Image creation',
+            'Video creation',
+            'Translation',
+            'Email & writing',
+            'Reminders',
+            'Web search',
+          ];
 
     final icons = [
       Icons.image,
@@ -521,7 +503,9 @@ class ToolsPage extends StatelessWidget {
               title: Text(labels[i]),
               trailing: const Icon(Icons.lock_outline, size: 18),
               subtitle: Text(
-                urdu ? 'اگلے مرحلے میں فعال ہوگا' : 'Will be enabled in a future step',
+                urdu
+                    ? 'اگلے مرحلے میں فعال ہوگا'
+                    : 'Will be enabled in a future step',
               ),
             ),
           ),
@@ -564,10 +548,15 @@ class SettingsPage extends StatelessWidget {
         Card(
           color: const Color(0xFF142238),
           child: ListTile(
-            leading: const Icon(Icons.account_circle_outlined, color: Color(0xFF62CFF8)),
+            leading: const Icon(
+              Icons.account_circle_outlined,
+              color: Color(0xFF62CFF8),
+            ),
             title: Text(urdu ? 'اکاؤنٹ' : 'Account'),
             subtitle: Text(
-              urdu ? 'لاگ اِن فیچر بعد میں شامل ہوگا' : 'Sign-in will be added later',
+              urdu
+                  ? 'لاگ اِن فیچر بعد میں شامل ہوگا'
+                  : 'Sign-in will be added later',
             ),
           ),
         ),
@@ -596,7 +585,7 @@ class FeaturePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titlesUr = [
+    const titlesUr = [
       'AI چیٹ',
       'وائس اسسٹنٹ',
       'امیج اسٹوڈیو',
@@ -605,7 +594,7 @@ class FeaturePage extends StatelessWidget {
       'یاد دہانیاں',
     ];
 
-    final titlesEn = [
+    const titlesEn = [
       'AI Chat',
       'Voice Assistant',
       'Image Studio',
@@ -614,7 +603,7 @@ class FeaturePage extends StatelessWidget {
       'Reminders',
     ];
 
-    final icons = [
+    const icons = [
       Icons.chat,
       Icons.mic,
       Icons.image,
@@ -637,7 +626,10 @@ class FeaturePage extends StatelessWidget {
               const SizedBox(height: 20),
               Text(
                 title,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
