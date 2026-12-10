@@ -1,7 +1,8 @@
-
-import 'package:flutter/material.dart';
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
 void main() => runApp(const PersonalAssistantApp());
 
 class PersonalAssistantApp extends StatefulWidget {
@@ -333,7 +334,7 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final controller = TextEditingController();
-  final messages = <Map<String, dynamic>>[];
+  final messages = >[];
 
   bool loading = false;
 
@@ -358,13 +359,15 @@ class _ChatPageState extends State<ChatPage> {
     });
 
     try {
-      final response = await http.post(
-        Uri.parse(
-          'https://personal-assistant-server-3u4k.onrender.com/api/chat',
-        ),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'message': value}),
-      );
+      final response = await http
+          .post(
+            Uri.parse(
+              'https://personal-assistant-server-3u4k.onrender.com/api/chat',
+            ),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'message': value}),
+          )
+          .timeout(const Duration(seconds: 60));
 
       final data = jsonDecode(response.body);
 
@@ -389,8 +392,8 @@ class _ChatPageState extends State<ChatPage> {
         messages.add({
           'user': false,
           'text': widget.urdu
-    ? 'کنکشن کی خرابی: $e'
-    : 'Connection error: $e',
+              ? 'کنکشن کی خرابی: $e'
+              : 'Connection error: $e',
         });
       });
     } finally {
