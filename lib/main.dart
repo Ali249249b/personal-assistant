@@ -189,22 +189,31 @@ itemBuilder: (context, i) => InkWell(
   ),
 ),
 
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: const Color(0xFF121E30),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF24364D)),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(items[i].$1, color: const Color(0xFF62CFF8), size: 28),
-              const SizedBox(height: 10),
-              Text(items[i].$2, style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text(items[i].$3, style: const TextStyle(color: Colors.white60, fontSize: 11)),
-            ]),
-        ),
-      ),
+          itemBuilder: (context, i) => InkWell(
+  onTap: () => onOpen(i),
+  borderRadius: BorderRadius.circular(18),
+  child: Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: const Color(0xFF121E30),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFF24364D)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(items[i].$1, color: const Color(0xFF62CFF8), size: 28),
+        const SizedBox(height: 10),
+        Text(items[i].$2,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(items[i].$3,
+            style: const TextStyle(color: Colors.white60, fontSize: 11)),
+      ],
+    ),
+  ),
+),
       const SizedBox(height: 16),
       const Text('Starter version • AI connection will be added in the next setup step.',
         style: TextStyle(color: Colors.white54, fontSize: 12)),
