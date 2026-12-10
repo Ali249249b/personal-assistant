@@ -334,7 +334,9 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final controller = TextEditingController();
-  final messages = >[];
+  final messages = [];
+ 
+
 
   bool loading = false;
 
