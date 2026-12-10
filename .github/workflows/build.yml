@@ -36,3 +36,4 @@ jobs:
         with:
           name: Personal-Assistant-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+
