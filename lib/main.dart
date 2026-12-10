@@ -322,66 +322,150 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class ChatPage extends StatefulWidget {
-  final bool urdu;
-
-  const ChatPage({super.key, required this.urdu});
-
-  @override
-  State<ChatPage> createState() => _ChatPageState();
-}
-
 class _ChatPageState extends State<ChatPage> {
   final controller = TextEditingController();
   final messages = <Map<String, dynamic>>[];
+
+  bool loading = false;
 
   @override
   void dispose() {
     controller.dispose();
     super.dispose();
   }
-Future<void> send() async {
-  final value = controller.text.trim();
-  if (value.isEmpty) return;
 
-  setState(() {
-    messages.add({'user': true, 'text': value});
-    messages.add({
-      'user': false,
-      'text': widget.urdu ? 'جواب آ رہا ہے...' : 'Thinking...'
-    });
-    controller.clear();
-  });
-
-  try {
-    final response = await http.post(
-      Uri.parse(
-        'https://personal-assistant-server-3u4k.onrender.com/api/chat',
-      ),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'message': value}),
-    );
-
-    final data = jsonDecode(response.body);
-
-    final reply = response.statusCode == 200
-        ? data['reply'] ?? 'No response'
-        : data['error'] ?? 'Server error';
+  Future<void> send() async {
+    final value = controller.text.trim();
+    if (value.isEmpty || loading) return;
 
     setState(() {
-      messages.removeLast();
-      messages.add({'user': false, 'text': reply.toString()});
-    });
-  } catch (e) {
-    setState(() {
-      messages.removeLast();
+      loading = true;
+      messages.add({'user': true, 'text': value});
       messages.add({
         'user': false,
-        'text': widget.urdu
-            ? 'سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔'
-            : 'Could not connect to server. Please try again.'
+        'text': widget.urdu ? 'جواب آ رہا ہے...' : 'Thinking...',
       });
+      controller.clear();
     });
+
+    try {
+      final response = await http.post(
+        Uri.parse(
+          'https://personal-assistant-server-3u4k.onrender.com/api/chat',
+        ),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'message': value}),
+      );
+
+      final data = jsonDecode(response.body);
+
+      final reply = response.statusCode == 200
+          ? data['reply'] ?? 'No response'
+          : data['error'] ?? 'Server error';
+
+      if (!mounted) return;
+
+      setState(() {
+        messages.removeLast();
+        messages.add({
+          'user': false,
+          'text': reply.toString(),
+        });
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        messages.removeLast();
+        messages.add({
+          'user': false,
+          'text': widget.urdu
+              ? 'سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔'
+              : 'Could not connect to server. Please try again.',
+        });
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: messages.isEmpty
+              ? Center(
+                  child: Text(
+                    widget.urdu
+                        ? 'یہاں اپنی گفتگو شروع کریں۔'
+                        : 'Start a conversation here.',
+                    style: const TextStyle(color: Colors.white60),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: messages.length,
+                  itemBuilder: (context, i) {
+                    final isUser = messages[i]['user'] as bool;
+
+                    return Align(
+                      alignment: isUser
+                          ? AlignmentDirectional.centerEnd
+                          : AlignmentDirectional.centerStart,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 5),
+                        padding: const EdgeInsets.all(12),
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        decoration: BoxDecoration(
+                          color: isUser
+                              ? const Color(0xFF174A68)
+                              : const Color(0xFF1B293D),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(messages[i]['text'] as String),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: widget.urdu
+                          ? 'اپنا سوال لکھیں...'
+                          : 'Ask your question...',
+                      filled: true,
+                      fillColor: const Color(0xFF172438),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onSubmitted: (_) => send(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: loading ? null : send,
+                  icon: const Icon(Icons.send),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
-            
