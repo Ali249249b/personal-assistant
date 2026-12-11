@@ -331,11 +331,26 @@ class _ChatPageState extends State<ChatPage> {
     final value = controller.text.trim();
     if (value.isEmpty || loading) return;
 
+    // سرور کو بھیجنے کے لیے پچھلی گفتگو (آخری 20 پیغامات)
+    final pastMessages = messages
+        .where((m) => m['pending'] != true)
+        .toList();
+    final recent = pastMessages.length > 20
+        ? pastMessages.sublist(pastMessages.length - 20)
+        : pastMessages;
+    final historyPayload = recent
+        .map((m) => {
+              'role': m['user'] == true ? 'user' : 'model',
+              'text': m['text'],
+            })
+        .toList();
+
     setState(() {
       loading = true;
       messages.add({'user': true, 'text': value});
       messages.add({
         'user': false,
+        'pending': true,
         'text': widget.urdu ? 'جواب آ رہا ہے...' : 'Thinking...',
       });
       controller.clear();
@@ -351,7 +366,7 @@ class _ChatPageState extends State<ChatPage> {
               'https://personal-assistant-server-3u4k.onrender.com/api/chat',
             ),
             headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'message': value}),
+            body: jsonEncode({'message': value, 'history': historyPayload}),
           )
           .timeout(const Duration(seconds: 60));
 
