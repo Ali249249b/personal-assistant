@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -13,7 +12,11 @@ app.use(express.json({ limit: "25mb" }));
 const CHAT_MODEL =
   process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
-const IMAGE_MODEL = "gemini-3.1-flash-image";
+const IMAGE_MODEL =
+  process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image";
+
+// اگر Gemini تصویر کی لمٹ ختم ہو تو کچھ دیر اسے دوبارہ نہ آزمائیں
+let geminiImageBlockedUntil = 0;
 
 const API_KEY = process.env.GEMINI_API_KEY;
 
@@ -45,6 +48,59 @@ async function geminiRequest(model, body) {
   }
 
   return data;
+}
+
+
+// FREE IMAGE FALLBACK (Pollinations - no API key)
+async function freeImage(prompt) {
+  let englishPrompt = prompt;
+
+  // اردو/عربی رسم الخط ہو تو پہلے انگریزی میں ترجمہ کریں
+  if (/[؀-ۿ]/.test(prompt)) {
+    try {
+      const t = await geminiRequest(CHAT_MODEL, {
+        contents: [{
+          role: "user",
+          parts: [{
+            text:
+              "Translate this image description into English. Reply with only the English text:\n" +
+              prompt
+          }]
+        }]
+      });
+      const text = t.candidates?.[0]?.content?.parts
+        ?.filter(p => p.text)
+        .map(p => p.text)
+        .join(" ")
+        .trim();
+      if (text) englishPrompt = text;
+    } catch (e) {
+      console.error("Prompt translation failed:", e.message);
+    }
+  }
+
+  const seed = Math.floor(Math.random() * 100000);
+  const url =
+    "https://image.pollinations.ai/prompt/" +
+    encodeURIComponent(englishPrompt) +
+    `?width=1024&height=1024&nologo=true&seed=${seed}`;
+
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(120000)
+  });
+
+  const type = response.headers.get("content-type") || "";
+
+  if (!response.ok || !type.startsWith("image/")) {
+    throw new Error(`Free image service error ${response.status}`);
+  }
+
+  const buffer = Buffer.from(await response.arrayBuffer());
+
+  return {
+    base64: buffer.toString("base64"),
+    mimeType: type.split(";")[0]
+  };
 }
 
 // HOME
@@ -144,65 +200,87 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
-// AI IMAGE GENERATION
+// AI IMAGE GENERATION (Gemini پہلے، ناکام ہو تو مفت سروس)
 app.post("/api/generate-image", async (req, res) => {
-  try {
-    const { prompt } = req.body;
+  const { prompt } = req.body || {};
 
-    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
-      return res.status(400).json({
-        success: false,
-        error: "Image prompt is required"
-      });
-    }
-
-    console.log("Gemini image generation started");
-
-    const result = await geminiRequest(IMAGE_MODEL, {
-      contents: [{
-        role: "user",
-        parts: [{
-          text: "Generate a high-quality image based on this description: " +
-            prompt.trim()
-        }]
-      }],
-      generationConfig: {
-        responseModalities: ["TEXT", "IMAGE"]
-      }
-    });
-
-    const outputParts =
-      result.candidates?.[0]?.content?.parts || [];
-
-    const imagePart = outputParts.find(
-      part => part.inlineData?.data || part.inline_data?.data
-    );
-
-    if (!imagePart) {
-      console.error("Gemini response:", JSON.stringify(result));
-
-      throw new Error(
-        "Gemini did not return an image. Check model access or API limits."
-      );
-    }
-
-    const imageData =
-      imagePart.inlineData || imagePart.inline_data;
-
-    console.log("Image generated successfully");
-
-    res.json({
-      success: true,
-      imageBase64: imageData.data,
-      mimeType: imageData.mimeType || imageData.mime_type || "image/png"
-    });
-
-  } catch (error) {
-    console.error("Image Generation Error:", error.message);
-
-    res.status(500).json({
+  if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+    return res.status(400).json({
       success: false,
-      error: error.message
+      error: "Image prompt is required"
+    });
+  }
+
+  let geminiError = null;
+
+  if (Date.now() >= geminiImageBlockedUntil) {
+    try {
+      console.log("Gemini image generation started");
+
+      const result = await geminiRequest(IMAGE_MODEL, {
+        contents: [{
+          role: "user",
+          parts: [{
+            text: "Generate a high-quality image based on this description: " +
+              prompt.trim()
+          }]
+        }],
+        generationConfig: {
+          responseModalities: ["TEXT", "IMAGE"]
+        }
+      });
+
+      const outputParts =
+        result.candidates?.[0]?.content?.parts || [];
+
+      const imagePart = outputParts.find(
+        part => part.inlineData?.data || part.inline_data?.data
+      );
+
+      if (!imagePart) {
+        throw new Error("Gemini did not return an image.");
+      }
+
+      const imageData =
+        imagePart.inlineData || imagePart.inline_data;
+
+      console.log("Image generated successfully (Gemini)");
+
+      return res.json({
+        success: true,
+        provider: "gemini",
+        imageBase64: imageData.data,
+        mimeType: imageData.mimeType || imageData.mime_type || "image/png"
+      });
+    } catch (error) {
+      geminiError = error.message;
+      console.error("Gemini image failed:", geminiError);
+
+      // کوٹہ ختم ہو تو 30 منٹ تک Gemini چھوڑ کر سیدھا مفت سروس
+      if (/quota|limit|RESOURCE_EXHAUSTED|429/i.test(geminiError)) {
+        geminiImageBlockedUntil = Date.now() + 30 * 60 * 1000;
+      }
+    }
+  } else {
+    geminiError = "Gemini image quota exhausted (skipped)";
+  }
+
+  try {
+    const free = await freeImage(prompt.trim());
+    console.log("Image generated successfully (free fallback)");
+
+    return res.json({
+      success: true,
+      provider: "pollinations",
+      imageBase64: free.base64,
+      mimeType: free.mimeType
+    });
+  } catch (error) {
+    console.error("Free image failed:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      error: `Image generation failed. Gemini: ${geminiError}. Free: ${error.message}`
     });
   }
 });
