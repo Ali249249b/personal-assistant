@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
+import 'package:speech_to_text/speech_to_text.dart';
 
 void main() => runApp(const PersonalAssistantApp());
 
@@ -66,7 +68,7 @@ class MainShell extends StatelessWidget {
       HomePage(
         urdu: urdu,
         onOpen: (i) {
-          if (i == 0) {
+          if (i == 0 || i == 1) {
             onTab(1);
           } else {
             Navigator.push(
@@ -307,13 +309,40 @@ class _ChatPageState extends State<ChatPage> {
   final ScrollController scroll = ScrollController();
   final List<Map<String, dynamic>> messages = [];
 
+  final SpeechToText speech = SpeechToText();
+  final FlutterTts tts = FlutterTts();
+
   bool loading = false;
+  bool listening = false;
+  bool speechReady = false;
+  int? speakingIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    tts.setCompletionHandler(() {
+      if (mounted) setState(() => speakingIndex = null);
+    });
+    tts.setCancelHandler(() {
+      if (mounted) setState(() => speakingIndex = null);
+    });
+    tts.setErrorHandler((_) {
+      if (mounted) setState(() => speakingIndex = null);
+    });
+  }
 
   @override
   void dispose() {
+    speech.stop();
+    tts.stop();
     controller.dispose();
     scroll.dispose();
     super.dispose();
+  }
+
+  void showMsg(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   void scrollToBottom() {
@@ -327,14 +356,94 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
+  Future<String?> findLocale() async {
+    final prefix = widget.urdu ? 'ur' : 'en';
+    try {
+      final locales = await speech.locales();
+      for (final l in locales) {
+        if (l.localeId.toLowerCase().startsWith(prefix)) {
+          return l.localeId;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> toggleListening() async {
+    if (listening) {
+      await speech.stop();
+      if (mounted) setState(() => listening = false);
+      return;
+    }
+
+    await tts.stop();
+    if (mounted) setState(() => speakingIndex = null);
+
+    if (!speechReady) {
+      speechReady = await speech.initialize(
+        onStatus: (status) {
+          if ((status == 'done' || status == 'notListening') && mounted) {
+            setState(() => listening = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => listening = false);
+        },
+      );
+    }
+
+    if (!speechReady) {
+      showMsg(widget.urdu
+          ? 'مائیکروفون کی اجازت نہیں ملی یا آواز کی سروس دستیاب نہیں۔'
+          : 'Microphone permission denied or speech service unavailable.');
+      return;
+    }
+
+    final localeId = await findLocale();
+    if (mounted) setState(() => listening = true);
+
+    await speech.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() {
+          controller.text = result.recognizedWords;
+          controller.selection = TextSelection.fromPosition(
+            TextPosition(offset: controller.text.length),
+          );
+        });
+      },
+      localeId: localeId,
+      listenFor: const Duration(seconds: 30),
+      pauseFor: const Duration(seconds: 4),
+    );
+  }
+
+  Future<void> toggleSpeak(int index) async {
+    if (speakingIndex == index) {
+      await tts.stop();
+      if (mounted) setState(() => speakingIndex = null);
+      return;
+    }
+
+    await tts.stop();
+    await tts.setLanguage(widget.urdu ? 'ur-PK' : 'en-US');
+    await tts.setSpeechRate(0.45);
+    if (mounted) setState(() => speakingIndex = index);
+    await tts.speak(messages[index]['text'] as String);
+  }
+
   Future<void> send() async {
     final value = controller.text.trim();
     if (value.isEmpty || loading) return;
 
+    if (listening) {
+      await speech.stop();
+      listening = false;
+    }
+
     // سرور کو بھیجنے کے لیے پچھلی گفتگو (آخری 20 پیغامات)
-    final pastMessages = messages
-        .where((m) => m['pending'] != true)
-        .toList();
+    final pastMessages =
+        messages.where((m) => m['pending'] != true).toList();
     final recent = pastMessages.length > 20
         ? pastMessages.sublist(pastMessages.length - 20)
         : pastMessages;
@@ -409,6 +518,7 @@ class _ChatPageState extends State<ChatPage> {
                   itemCount: messages.length,
                   itemBuilder: (context, i) {
                     final isUser = messages[i]['user'] as bool;
+                    final pending = messages[i]['pending'] == true;
 
                     return Align(
                       alignment: isUser
@@ -424,7 +534,28 @@ class _ChatPageState extends State<ChatPage> {
                               : const Color(0xFF1B293D),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Text(messages[i]['text'] as String),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(messages[i]['text'] as String),
+                            if (!isUser && !pending)
+                              Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: widget.urdu ? 'سنیں' : 'Listen',
+                                  onPressed: () => toggleSpeak(i),
+                                  icon: Icon(
+                                    speakingIndex == i
+                                        ? Icons.stop_circle_outlined
+                                        : Icons.volume_up_outlined,
+                                    color: const Color(0xFF62CFF8),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -440,9 +571,11 @@ class _ChatPageState extends State<ChatPage> {
                   child: TextField(
                     controller: controller,
                     decoration: InputDecoration(
-                      hintText: widget.urdu
-                          ? 'اپنا سوال لکھیں...'
-                          : 'Ask your question...',
+                      hintText: listening
+                          ? (widget.urdu ? 'سن رہا ہوں...' : 'Listening...')
+                          : (widget.urdu
+                              ? 'اپنا سوال لکھیں...'
+                              : 'Ask your question...'),
                       filled: true,
                       fillColor: const Color(0xFF172438),
                       border: OutlineInputBorder(
@@ -454,6 +587,16 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: loading ? null : toggleListening,
+                  style: listening
+                      ? IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFB3261E),
+                        )
+                      : null,
+                  icon: Icon(listening ? Icons.stop : Icons.mic),
+                ),
+                const SizedBox(width: 6),
                 IconButton.filled(
                   onPressed: loading ? null : send,
                   icon: const Icon(Icons.send),
@@ -580,7 +723,7 @@ class SettingsPage extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.info_outline, color: Color(0xFF62CFF8)),
             title: Text(urdu ? 'ایپ کے بارے میں' : 'About'),
-            subtitle: const Text('Personal Assistant • Version 1.0.0'),
+            subtitle: const Text('Personal Assistant • Version 1.1.0'),
           ),
         ),
       ],
