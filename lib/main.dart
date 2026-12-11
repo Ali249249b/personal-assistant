@@ -1,13 +1,18 @@
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() => runApp(const PersonalAssistantApp());
+
+const String serverUrl =
+    'https://personal-assistant-server-3u4k.onrender.com';
 
 class PersonalAssistantApp extends StatefulWidget {
   const PersonalAssistantApp({super.key});
@@ -73,6 +78,13 @@ class MainShell extends StatelessWidget {
         onOpen: (i) {
           if (i == 0 || i == 1) {
             onTab(1);
+          } else if (i == 2) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ImageStudioPage(urdu: urdu),
+              ),
+            );
           } else {
             Navigator.push(
               context,
@@ -84,7 +96,17 @@ class MainShell extends StatelessWidget {
         },
       ),
       ChatPage(urdu: urdu),
-      ToolsPage(urdu: urdu),
+      ToolsPage(
+        urdu: urdu,
+        onImageStudio: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ImageStudioPage(urdu: urdu),
+            ),
+          );
+        },
+      ),
       SettingsPage(urdu: urdu, onLanguage: onLanguage),
     ];
 
@@ -137,6 +159,8 @@ class MainShell extends StatelessWidget {
   }
 }
 
+// ================= HOME PAGE =================
+
 class HomePage extends StatelessWidget {
   final bool urdu;
   final ValueChanged<int> onOpen;
@@ -176,7 +200,6 @@ class HomePage extends StatelessWidget {
             gradient: const LinearGradient(
               colors: [Color(0xFF173C59), Color(0xFF14243A)],
             ),
-            border: Border.all(color: const Color(0xFF28516A)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,8 +225,6 @@ class HomePage extends StatelessWidget {
                 t('Your personal AI workspace', 'آپ کا ذاتی AI اسسٹنٹ'),
                 style: const TextStyle(color: Colors.white70),
               ),
-              const SizedBox(height: 16),
-              const _StatusChip(),
             ],
           ),
         ),
@@ -262,43 +283,369 @@ class HomePage extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 16),
-        const Text(
-          'Starter version • AI connection will be added in the next setup step.',
-          style: TextStyle(color: Colors.white54, fontSize: 12),
-        ),
       ],
     );
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip();
+// ================= IMAGE STUDIO =================
+
+class ImageStudioPage extends StatefulWidget {
+  final bool urdu;
+
+  const ImageStudioPage({super.key, required this.urdu});
+
+  @override
+  State<ImageStudioPage> createState() => _ImageStudioPageState();
+}
+
+class _ImageStudioPageState extends State<ImageStudioPage> {
+  final ImagePicker picker = ImagePicker();
+  final TextEditingController promptController = TextEditingController();
+
+  XFile? selectedImage;
+  Uint8List? generatedImage;
+
+  bool analyzing = false;
+  bool generating = false;
+
+  String get chooseText =>
+      widget.urdu ? 'گیلری سے تصویر منتخب کریں' : 'Choose from Gallery';
+
+  String get promptHint =>
+      widget.urdu ? 'تصویر کے بارے میں سوال لکھیں...' : 'Ask about this image...';
+
+  @override
+  void dispose() {
+    promptController.dispose();
+    super.dispose();
+  }
+
+  void showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  // گیلری سے تصویر منتخب کریں
+  Future<void> pickImage() async {
+    try {
+      final image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+
+      if (image == null) return;
+
+      setState(() {
+        selectedImage = image;
+        generatedImage = null;
+      });
+    } catch (e) {
+      showMessage(
+        widget.urdu
+            ? 'تصویر منتخب نہیں ہو سکی: $e'
+            : 'Could not select image: $e',
+      );
+    }
+  }
+
+  // منتخب تصویر AI کو بھیجیں
+  Future<void> analyzeImage() async {
+    if (selectedImage == null || analyzing) return;
+
+    final question = promptController.text.trim().isEmpty
+        ? (widget.urdu
+            ? 'اس تصویر کو دیکھ کر مجھے تفصیل بتائیں۔'
+            : 'Please describe this image.')
+        : promptController.text.trim();
+
+    setState(() => analyzing = true);
+
+    try {
+      final bytes = await selectedImage!.readAsBytes();
+      final imageBase64 = base64Encode(bytes);
+
+      final extension = selectedImage!.name.toLowerCase();
+      final mimeType = extension.endsWith('.png')
+          ? 'image/png'
+          : extension.endsWith('.webp')
+              ? 'image/webp'
+              : 'image/jpeg';
+
+      final response = await http
+          .post(
+            Uri.parse('$serverUrl/api/chat'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'message': question,
+              'imageBase64': imageBase64,
+              'mimeType': mimeType,
+            }),
+          )
+          .timeout(const Duration(seconds: 120));
+
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+
+      if (response.statusCode == 200) {
+        if (!mounted) return;
+
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(widget.urdu ? 'AI کا جواب' : 'AI Answer'),
+            content: SingleChildScrollView(
+              child: Text(
+                (data['reply'] ?? 'No response').toString(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(widget.urdu ? 'بند کریں' : 'Close'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        showMessage(
+          (data['error'] ?? 'Server error').toString(),
+        );
+      }
+    } catch (e) {
+      showMessage(
+        widget.urdu
+            ? 'کنکشن کی خرابی: $e'
+            : 'Connection error: $e',
+      );
+    } finally {
+      if (mounted) setState(() => analyzing = false);
+    }
+  }
+
+  // نئی AI تصویر بنائیں
+  Future<void> generateImage() async {
+    final prompt = promptController.text.trim();
+
+    if (prompt.isEmpty) {
+      showMessage(
+        widget.urdu
+            ? 'پہلے تصویر کی تفصیل لکھیں۔'
+            : 'Please enter an image description first.',
+      );
+      return;
+    }
+
+    if (generating) return;
+
+    setState(() {
+      generating = true;
+      generatedImage = null;
+    });
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$serverUrl/api/generate-image'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'prompt': prompt}),
+          )
+          .timeout(const Duration(seconds: 180));
+
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+
+      if (response.statusCode == 200 &&
+          data['imageBase64'] != null) {
+        final bytes = base64Decode(data['imageBase64']);
+
+        if (!mounted) return;
+
+        setState(() {
+          generatedImage = bytes;
+        });
+      } else {
+        showMessage(
+          (data['error'] ?? 'Image generation failed').toString(),
+        );
+      }
+    } catch (e) {
+      showMessage(
+        widget.urdu
+            ? 'تصویر نہیں بن سکی: $e'
+            : 'Image generation failed: $e',
+      );
+    } finally {
+      if (mounted) setState(() => generating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFF204B47),
-        borderRadius: BorderRadius.circular(30),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.urdu ? 'امیج اسٹوڈیو' : 'Image Studio'),
       ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
+      body: ListView(
+        padding: const EdgeInsets.all(18),
         children: [
-          Icon(Icons.check_circle, color: Color(0xFF71E0B0), size: 15),
-          SizedBox(width: 6),
-          Text(
-            'Your assistant is ready to set up',
-            style: TextStyle(fontSize: 11),
+          const Icon(
+            Icons.auto_awesome,
+            size: 55,
+            color: Color(0xFF62CFF8),
           ),
+          const SizedBox(height: 12),
+          Text(
+            widget.urdu
+                ? 'AI کے ساتھ تصاویر دیکھیں اور بنائیں'
+                : 'Analyze and create images with AI',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 22),
+
+          // منتخب تصویر
+          Container(
+            height: 230,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: const Color(0xFF172438),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF29415C)),
+            ),
+            child: selectedImage == null
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.add_photo_alternate_outlined,
+                          size: 65,
+                          color: Colors.white54,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          widget.urdu
+                              ? 'ابھی کوئی تصویر منتخب نہیں'
+                              : 'No image selected',
+                          style: const TextStyle(color: Colors.white60),
+                        ),
+                      ],
+                    ),
+                  )
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: FutureBuilder<Uint8List>(
+                      future: selectedImage!.readAsBytes(),
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        return Image.memory(
+                          snapshot.data!,
+                          fit: BoxFit.contain,
+                        );
+                      },
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 14),
+
+          // گیلری بٹن
+          FilledButton.icon(
+            onPressed: analyzing || generating ? null : pickImage,
+            icon: const Icon(Icons.photo_library),
+            label: Text(chooseText),
+          ),
+          const SizedBox(height: 18),
+
+          TextField(
+            controller: promptController,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(
+              hintText: promptHint,
+              filled: true,
+              fillColor: const Color(0xFF172438),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // تصویر کے بارے میں سوال
+          FilledButton.icon(
+            onPressed: selectedImage == null || analyzing || generating
+                ? null
+                : analyzeImage,
+            icon: analyzing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.visibility),
+            label: Text(
+              analyzing
+                  ? (widget.urdu ? 'AI دیکھ رہا ہے...' : 'AI is analyzing...')
+                  : (widget.urdu ? 'AI سے تصویر کا تجزیہ کروائیں' : 'Ask AI about image'),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // نئی تصویر بنائیں
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF176B91),
+            ),
+            onPressed: generating || analyzing ? null : generateImage,
+            icon: generating
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.auto_awesome),
+            label: Text(
+              generating
+                  ? (widget.urdu ? 'تصویر بن رہی ہے...' : 'Creating image...')
+                  : (widget.urdu ? 'نئی AI تصویر بنائیں' : 'Generate AI Image'),
+            ),
+          ),
+
+          if (generatedImage != null) ...[
+            const SizedBox(height: 25),
+            Text(
+              widget.urdu ? 'آپ کی بنائی گئی تصویر' : 'Your Generated Image',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.memory(
+                generatedImage!,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ],
+          const SizedBox(height: 25),
         ],
       ),
     );
   }
 }
 
-// ================= CHAT PAGE WITH MEMORY =================
+// ================= CHAT PAGE =================
 
 class ChatPage extends StatefulWidget {
   final bool urdu;
@@ -321,7 +668,6 @@ class _ChatPageState extends State<ChatPage> {
 
   bool loading = false;
   bool listening = false;
-  bool ignoreResults = false;
   bool speechReady = false;
   bool restoring = true;
   int? speakingIndex;
@@ -334,15 +680,11 @@ class _ChatPageState extends State<ChatPage> {
     tts.setCompletionHandler(() {
       if (mounted) setState(() => speakingIndex = null);
     });
-    tts.setCancelHandler(() {
-      if (mounted) setState(() => speakingIndex = null);
-    });
     tts.setErrorHandler((_) {
       if (mounted) setState(() => speakingIndex = null);
     });
   }
 
-  // پرانی گفتگو واپس لائیں
   Future<void> loadMessages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -350,58 +692,52 @@ class _ChatPageState extends State<ChatPage> {
 
       if (saved != null) {
         final decoded = jsonDecode(saved);
-
         if (decoded is List) {
           messages.addAll(
-            decoded
-                .whereType<Map>()
-                .map((m) => Map<String, dynamic>.from(m))
-                .where((m) => m['pending'] != true),
+            decoded.whereType<Map>().map(
+              (m) => Map<String, dynamic>.from(m),
+            ).where((m) => m['pending'] != true),
           );
         }
       }
     } catch (_) {}
 
     if (!mounted) return;
-
     setState(() => restoring = false);
     scrollToBottom();
   }
 
-  // گفتگو موبائل میں محفوظ کریں
   Future<void> saveMessages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-
-      final savedMessages = messages
-          .where((m) => m['pending'] != true)
-          .toList();
-
       await prefs.setString(
         storageKey,
-        jsonEncode(savedMessages),
+        jsonEncode(messages.where((m) => m['pending'] != true).toList()),
       );
-    } catch (_) {
-      showMsg(
-        widget.urdu
-            ? 'گفتگو محفوظ نہیں ہو سکی۔'
-            : 'Could not save conversation.',
-      );
-    }
+    } catch (_) {}
   }
 
-  // نئی گفتگو
-  Future<void> newChat() async {
-    if (loading) {
-      showMsg(
-        widget.urdu
-            ? 'پہلے موجودہ جواب مکمل ہونے دیں۔'
-            : 'Please wait for the current reply.',
-      );
-      return;
-    }
+  void showMsg(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
+  }
 
-    if (messages.isEmpty) return;
+  void scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scroll.hasClients) {
+        scroll.animateTo(
+          scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> newChat() async {
+    if (loading) return;
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -409,8 +745,8 @@ class _ChatPageState extends State<ChatPage> {
         title: Text(widget.urdu ? 'نئی گفتگو' : 'New Chat'),
         content: Text(
           widget.urdu
-              ? 'کیا آپ پرانی گفتگو ختم کرکے نئی گفتگو شروع کرنا چاہتے ہیں؟'
-              : 'Do you want to clear the current conversation and start a new one?',
+              ? 'کیا آپ پرانی گفتگو ختم کرنا چاہتے ہیں؟'
+              : 'Clear the current conversation?',
         ),
         actions: [
           TextButton(
@@ -440,59 +776,8 @@ class _ChatPageState extends State<ChatPage> {
       listening = false;
       speakingIndex = null;
     });
-
-    showMsg(
-      widget.urdu
-          ? 'نئی گفتگو شروع ہوگئی۔'
-          : 'New conversation started.',
-    );
   }
 
-  @override
-  void dispose() {
-    speech.cancel();
-    tts.stop();
-    controller.dispose();
-    scroll.dispose();
-    super.dispose();
-  }
-
-  void showMsg(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
-  }
-
-  void scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!scroll.hasClients) return;
-
-      scroll.animateTo(
-        scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
-    });
-  }
-
-  Future<String?> findLocale() async {
-    final prefix = widget.urdu ? 'ur' : 'en';
-
-    try {
-      final locales = await speech.locales();
-
-      for (final l in locales) {
-        if (l.localeId.toLowerCase().startsWith(prefix)) {
-          return l.localeId;
-        }
-      }
-    } catch (_) {}
-
-    return null;
-  }
-
-  // مائیکروفون
   Future<void> toggleListening() async {
     if (listening) {
       await speech.stop();
@@ -501,13 +786,11 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     await tts.stop();
-    if (mounted) setState(() => speakingIndex = null);
 
     if (!speechReady) {
       speechReady = await speech.initialize(
         onStatus: (status) {
-          if ((status == 'done' || status == 'notListening') &&
-              mounted) {
+          if ((status == 'done' || status == 'notListening') && mounted) {
             setState(() => listening = false);
           }
         },
@@ -520,27 +803,30 @@ class _ChatPageState extends State<ChatPage> {
     if (!speechReady) {
       showMsg(
         widget.urdu
-            ? 'مائیکروفون کی اجازت نہیں ملی یا آواز کی سروس دستیاب نہیں۔'
-            : 'Microphone permission denied or speech service unavailable.',
+            ? 'مائیکروفون کی اجازت نہیں ملی۔'
+            : 'Microphone permission denied.',
       );
       return;
     }
 
-    final localeId = await findLocale();
+    String? localeId;
+    try {
+      final locales = await speech.locales();
+      for (final l in locales) {
+        if (l.localeId.toLowerCase().startsWith(
+              widget.urdu ? 'ur' : 'en',
+            )) {
+          localeId = l.localeId;
+          break;
+        }
+      }
+    } catch (_) {}
 
-    if (localeId == null && widget.urdu) {
-      showMsg(
-        'فون میں اردو کی آواز پہچاننا نہیں ملی۔ Google Voice سیٹنگ میں اردو (پاکستان) شامل کریں۔',
-      );
-    }
-
-    ignoreResults = false;
-    if (mounted) setState(() => listening = true);
+    setState(() => listening = true);
 
     await speech.listen(
       onResult: (result) {
-        if (!mounted || ignoreResults) return;
-
+        if (!mounted) return;
         setState(() {
           controller.text = result.recognizedWords;
           controller.selection = TextSelection.fromPosition(
@@ -554,7 +840,6 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
-  // جواب آواز میں سنیں
   Future<void> toggleSpeak(int index) async {
     if (speakingIndex == index) {
       await tts.stop();
@@ -566,81 +851,57 @@ class _ChatPageState extends State<ChatPage> {
     await tts.setLanguage(widget.urdu ? 'ur-PK' : 'en-US');
     await tts.setSpeechRate(0.45);
 
-    if (mounted) setState(() => speakingIndex = index);
-
+    setState(() => speakingIndex = index);
     await tts.speak(messages[index]['text'] as String);
   }
 
-  // پیغام بھیجیں
   Future<void> send() async {
     final value = controller.text.trim();
-
     if (value.isEmpty || loading || restoring) return;
-
-    ignoreResults = true;
 
     if (listening) {
       await speech.cancel();
       listening = false;
     }
 
-    final pastMessages =
-        messages.where((m) => m['pending'] != true).toList();
+    final past = messages.where((m) => m['pending'] != true).toList();
+    final recent = past.length > 20
+        ? past.sublist(past.length - 20)
+        : past;
 
-    final recent = pastMessages.length > 20
-        ? pastMessages.sublist(pastMessages.length - 20)
-        : pastMessages;
-
-    final historyPayload = recent
-        .map((m) => {
-              'role': m['user'] == true ? 'user' : 'model',
-              'text': m['text'],
-            })
-        .toList();
+    // Backend کے لیے درست history format
+    final historyPayload = recent.map((m) => {
+      'role': m['user'] == true ? 'user' : 'assistant',
+      'content': m['text'],
+    }).toList();
 
     setState(() {
       loading = true;
-
-      messages.add({
-        'user': true,
-        'text': value,
-      });
-
+      messages.add({'user': true, 'text': value});
       messages.add({
         'user': false,
         'pending': true,
         'text': widget.urdu ? 'جواب آ رہا ہے...' : 'Thinking...',
       });
-
       controller.clear();
     });
 
     scrollToBottom();
-
-    // صارف کا پیغام محفوظ کریں
     await saveMessages();
 
     String reply;
 
     try {
-      final response = await http
-          .post(
-            Uri.parse(
-              'https://personal-assistant-server-3u4k.onrender.com/api/chat',
-            ),
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({
-              'message': value,
-              'history': historyPayload,
-            }),
-          )
-          .timeout(const Duration(seconds: 60));
+      final response = await http.post(
+        Uri.parse('$serverUrl/api/chat'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'message': value,
+          'history': historyPayload,
+        }),
+      ).timeout(const Duration(seconds: 90));
 
-      final data = jsonDecode(
-        utf8.decode(response.bodyBytes),
-      );
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
 
       reply = response.statusCode == 200
           ? (data['reply'] ?? 'No response').toString()
@@ -655,12 +916,7 @@ class _ChatPageState extends State<ChatPage> {
 
     setState(() {
       messages.removeWhere((m) => m['pending'] == true);
-
-      messages.add({
-        'user': false,
-        'text': reply,
-      });
-
+      messages.add({'user': false, 'text': reply});
       loading = false;
     });
 
@@ -669,15 +925,20 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   @override
+  void dispose() {
+    speech.cancel();
+    tts.stop();
+    controller.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // اوپر Chat اور New Chat بٹن
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
           child: Row(
             children: [
               Expanded(
@@ -690,7 +951,6 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
               IconButton(
-                tooltip: widget.urdu ? 'نئی گفتگو' : 'New Chat',
                 onPressed: loading || restoring ? null : newChat,
                 icon: const Icon(
                   Icons.add_comment_outlined,
@@ -700,19 +960,15 @@ class _ChatPageState extends State<ChatPage> {
             ],
           ),
         ),
-
         Expanded(
           child: restoring
-              ? const Center(
-                  child: CircularProgressIndicator(),
-                )
+              ? const Center(child: CircularProgressIndicator())
               : messages.isEmpty
                   ? Center(
                       child: Text(
                         widget.urdu
                             ? 'یہاں اپنی گفتگو شروع کریں۔'
                             : 'Start a conversation here.',
-                        style: const TextStyle(color: Colors.white60),
                       ),
                     )
                   : ListView.builder(
@@ -720,9 +976,8 @@ class _ChatPageState extends State<ChatPage> {
                       padding: const EdgeInsets.all(14),
                       itemCount: messages.length,
                       itemBuilder: (context, i) {
-                        final isUser = messages[i]['user'] as bool;
-                        final pending =
-                            messages[i]['pending'] == true;
+                        final isUser = messages[i]['user'] == true;
+                        final pending = messages[i]['pending'] == true;
 
                         return Align(
                           alignment: isUser
@@ -731,9 +986,7 @@ class _ChatPageState extends State<ChatPage> {
                           child: Container(
                             margin: const EdgeInsets.symmetric(vertical: 5),
                             padding: const EdgeInsets.all(12),
-                            constraints: const BoxConstraints(
-                              maxWidth: 300,
-                            ),
+                            constraints: const BoxConstraints(maxWidth: 300),
                             decoration: BoxDecoration(
                               color: isUser
                                   ? const Color(0xFF174A68)
@@ -742,18 +995,12 @@ class _ChatPageState extends State<ChatPage> {
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(messages[i]['text'] as String),
                                 if (!isUser && !pending)
                                   Align(
-                                    alignment:
-                                        AlignmentDirectional.centerEnd,
+                                    alignment: AlignmentDirectional.centerEnd,
                                     child: IconButton(
-                                      visualDensity:
-                                          VisualDensity.compact,
-                                      tooltip:
-                                          widget.urdu ? 'سنیں' : 'Listen',
                                       onPressed: () => toggleSpeak(i),
                                       icon: Icon(
                                         speakingIndex == i
@@ -770,7 +1017,6 @@ class _ChatPageState extends State<ChatPage> {
                       },
                     ),
         ),
-
         SafeArea(
           top: false,
           child: Padding(
@@ -782,9 +1028,7 @@ class _ChatPageState extends State<ChatPage> {
                     controller: controller,
                     decoration: InputDecoration(
                       hintText: listening
-                          ? (widget.urdu
-                              ? 'سن رہا ہوں...'
-                              : 'Listening...')
+                          ? (widget.urdu ? 'سن رہا ہوں...' : 'Listening...')
                           : (widget.urdu
                               ? 'اپنا سوال لکھیں...'
                               : 'Ask your question...'),
@@ -800,14 +1044,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  onPressed: loading || restoring
-                      ? null
-                      : toggleListening,
-                  style: listening
-                      ? IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFB3261E),
-                        )
-                      : null,
+                  onPressed: loading || restoring ? null : toggleListening,
                   icon: Icon(listening ? Icons.stop : Icons.mic),
                 ),
                 const SizedBox(width: 6),
@@ -828,60 +1065,37 @@ class _ChatPageState extends State<ChatPage> {
 
 class ToolsPage extends StatelessWidget {
   final bool urdu;
+  final VoidCallback onImageStudio;
 
-  const ToolsPage({super.key, required this.urdu});
+  const ToolsPage({
+    super.key,
+    required this.urdu,
+    required this.onImageStudio,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final labels = urdu
-        ? [
-            'تصویر بنانا',
-            'ویڈیو بنانا',
-            'ترجمہ',
-            'ای میل اور تحریر',
-            'یاد دہانیاں',
-            'انٹرنیٹ سرچ',
-          ]
-        : [
-            'Image creation',
-            'Video creation',
-            'Translation',
-            'Email & writing',
-            'Reminders',
-            'Web search',
-          ];
-
-    final icons = [
-      Icons.image,
-      Icons.movie,
-      Icons.translate,
-      Icons.edit_document,
-      Icons.notifications,
-      Icons.travel_explore,
-    ];
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          urdu ? 'تمام ٹولز' : 'All tools',
+          urdu ? 'تمام ٹولز' : 'All Tools',
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
-        ...List.generate(
-          labels.length,
-          (i) => Card(
-            color: const Color(0xFF142238),
-            child: ListTile(
-              leading: Icon(icons[i], color: const Color(0xFF62CFF8)),
-              title: Text(labels[i]),
-              trailing: const Icon(Icons.lock_outline, size: 18),
-              subtitle: Text(
-                urdu
-                    ? 'اگلے مرحلے میں فعال ہوگا'
-                    : 'Will be enabled in a future step',
-              ),
+        Card(
+          color: const Color(0xFF142238),
+          child: ListTile(
+            leading: const Icon(
+              Icons.image,
+              color: Color(0xFF62CFF8),
             ),
+            title: Text(urdu ? 'امیج اسٹوڈیو' : 'Image Studio'),
+            subtitle: Text(
+              urdu ? 'تصاویر منتخب کریں اور بنائیں' : 'Analyze and create images',
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: onImageStudio,
           ),
         ),
       ],
@@ -924,24 +1138,9 @@ class SettingsPage extends StatelessWidget {
         Card(
           color: const Color(0xFF142238),
           child: ListTile(
-            leading: const Icon(
-              Icons.account_circle_outlined,
-              color: Color(0xFF62CFF8),
-            ),
-            title: Text(urdu ? 'اکاؤنٹ' : 'Account'),
-            subtitle: Text(
-              urdu
-                  ? 'لاگ اِن فیچر بعد میں شامل ہوگا'
-                  : 'Sign-in will be added later',
-            ),
-          ),
-        ),
-        Card(
-          color: const Color(0xFF142238),
-          child: ListTile(
             leading: const Icon(Icons.info_outline, color: Color(0xFF62CFF8)),
             title: Text(urdu ? 'ایپ کے بارے میں' : 'About'),
-            subtitle: const Text('Personal Assistant • Version 1.1.1'),
+            subtitle: const Text('Personal Assistant'),
           ),
         ),
       ],
@@ -949,7 +1148,7 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-// ================= FEATURE PAGE =================
+// ================= OTHER FEATURE PAGE =================
 
 class FeaturePage extends StatelessWidget {
   final bool urdu;
@@ -963,7 +1162,7 @@ class FeaturePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const titlesUr = [
+    final titlesUr = [
       'AI چیٹ',
       'وائس اسسٹنٹ',
       'امیج اسٹوڈیو',
@@ -972,7 +1171,7 @@ class FeaturePage extends StatelessWidget {
       'یاد دہانیاں',
     ];
 
-    const titlesEn = [
+    final titlesEn = [
       'AI Chat',
       'Voice Assistant',
       'Image Studio',
@@ -981,7 +1180,7 @@ class FeaturePage extends StatelessWidget {
       'Reminders',
     ];
 
-    const icons = [
+    final icons = [
       Icons.chat,
       Icons.mic,
       Icons.image,
@@ -995,36 +1194,25 @@ class FeaturePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icons[index], size: 70, color: const Color(0xFF62CFF8)),
-              const SizedBox(height: 20),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icons[index], size: 70, color: const Color(0xFF62CFF8)),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
               ),
-              const SizedBox(height: 12),
-              Text(
-                urdu
-                    ? 'یہ فیچر اگلے مرحلے میں فعال کیا جائے گا۔'
-                    : 'This feature will be activated in the next step.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
-              ),
-              const SizedBox(height: 25),
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back),
-                label: Text(urdu ? 'واپس جائیں' : 'Go Back'),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back),
+              label: Text(urdu ? 'واپس جائیں' : 'Go Back'),
+            ),
+          ],
         ),
       ),
     );
