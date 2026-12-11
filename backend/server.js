@@ -1,20 +1,49 @@
 
 import express from "express";
 import cors from "cors";
-import OpenAI from "openai";
 
 const app = express();
 
 app.use(cors());
-app.use(express.json({ limit: "20mb" }));
+app.use(express.json({ limit: "25mb" }));
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+const CHAT_MODEL = "gemini-3.8-flash";
+const IMAGE_MODEL = "gemini-3.1-flash-image";
 
 app.get("/", (req, res) => {
-  res.send("Personal Assistant Backend is running!");
+  res.json({
+    success: true,
+    message: "Gemini Personal Assistant Backend is running!"
+  });
 });
+
+// GEMINI API REQUEST HELPER
+async function geminiRequest(url, body) {
+  if (!GEMINI_API_KEY) {
+    throw new Error("GEMINI_API_KEY is missing in Render environment");
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": GEMINI_API_KEY
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.error?.message || `Gemini API error: ${response.status}`
+    );
+  }
+
+  return data;
+}
 
 // CHAT + IMAGE UNDERSTANDING
 async function chatHandler(req, res) {
@@ -23,33 +52,28 @@ async function chatHandler(req, res) {
 
     if (!message || !message.trim()) {
       return res.status(400).json({
+        success: false,
         error: "Message is required"
       });
     }
 
-    const messages = [
-      {
-        role: "system",
-        content:
-          "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English."
-      }
-    ];
+    const contents = [];
 
     if (Array.isArray(history)) {
       history.slice(-20).forEach(item => {
         if (
-          ["user", "assistant"].includes(item.role) &&
+          ["user", "assistant", "model"].includes(item.role) &&
           typeof item.content === "string"
         ) {
-          messages.push({
-            role: item.role,
-            content: item.content
+          contents.push({
+            role: item.role === "assistant" ? "model" : item.role,
+            parts: [{ text: item.content }]
           });
         }
       });
     }
 
-    let userContent = message;
+    const parts = [{ text: message }];
 
     if (imageBase64) {
       const allowedTypes = [
@@ -68,39 +92,51 @@ async function chatHandler(req, res) {
         ""
       );
 
-      userContent = [
-        {
-          type: "text",
-          text: message
-        },
-        {
-          type: "image_url",
-          image_url: {
-            url: `data:${type};base64,${cleanBase64}`
-          }
+      parts.push({
+        inline_data: {
+          mime_type: type,
+          data: cleanBase64
         }
-      ];
+      });
     }
 
-    messages.push({
+    contents.push({
       role: "user",
-      content: userContent
+      parts
     });
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages
-    });
+    const result = await geminiRequest(
+      `https://generativelanguage.googleapis.com/v1beta/models/${CHAT_MODEL}:generateContent`,
+      {
+        systemInstruction: {
+          parts: [{
+            text: "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English."
+          }]
+        },
+        contents
+      }
+    );
+
+    const reply = result.candidates?.[0]?.content?.parts
+      ?.filter(part => part.text)
+      .map(part => part.text)
+      .join("\n");
+
+    if (!reply) {
+      throw new Error("Gemini returned an empty response");
+    }
 
     res.json({
-      reply: response.choices[0].message.content
+      success: true,
+      reply
     });
 
   } catch (error) {
-    console.error("Chat Error:", error.message);
+    console.error("Gemini Chat Error:", error.message);
 
     res.status(500).json({
-      error: "AI service is temporarily unavailable"
+      success: false,
+      error: error.message
     });
   }
 }
@@ -108,41 +144,65 @@ async function chatHandler(req, res) {
 app.post("/chat", chatHandler);
 app.post("/api/chat", chatHandler);
 
-// AI IMAGE GENERATION
+// GEMINI IMAGE GENERATION
 async function generateImageHandler(req, res) {
   try {
     const { prompt } = req.body;
 
-    if (!prompt || !prompt.trim()) {
+    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
       return res.status(400).json({
+        success: false,
         error: "Image prompt is required"
       });
     }
 
-    const result = await openai.images.generate({
-      model: "gpt-image-2.6-flare",
-      prompt: prompt.trim(),
-      size: "1024x1024",
-      n: 1
-    });
+    console.log("Gemini image generation started");
 
-    const imageBase64 = result.data[0].b64_json;
+    const result = await geminiRequest(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        model: IMAGE_MODEL,
+        input: prompt.trim()
+      }
+    );
+
+    let imageBase64 = result.output_image?.data;
+    let imageMimeType = result.output_image?.mime_type || "image/png";
+
+    if (!imageBase64 && Array.isArray(result.steps)) {
+      for (const step of result.steps) {
+        if (step.type === "model_output" && Array.isArray(step.content)) {
+          const imagePart = step.content.find(
+            item => item.type === "image" && item.data
+          );
+
+          if (imagePart) {
+            imageBase64 = imagePart.data;
+            imageMimeType = imagePart.mime_type || "image/png";
+            break;
+          }
+        }
+      }
+    }
 
     if (!imageBase64) {
-      throw new Error("Image was not returned");
+      throw new Error("Gemini did not return an image");
     }
+
+    console.log("Gemini image generated successfully");
 
     res.json({
       success: true,
       imageBase64,
-      mimeType: "image/png"
+      mimeType: imageMimeType
     });
 
   } catch (error) {
-    console.error("Image Generation Error:", error.message);
+    console.error("Gemini Image Error:", error.message);
 
     res.status(500).json({
-      error: "Image generation failed. Please try again."
+      success: false,
+      error: error.message
     });
   }
 }
@@ -150,8 +210,26 @@ async function generateImageHandler(req, res) {
 app.post("/generate-image", generateImageHandler);
 app.post("/api/generate-image", generateImageHandler);
 
+// UNKNOWN ROUTES
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: `Route not found: ${req.method} ${req.originalUrl}`
+  });
+});
+
+// SERVER ERROR HANDLER
+app.use((error, req, res, next) => {
+  console.error("Server Error:", error.message);
+
+  res.status(500).json({
+    success: false,
+    error: error.message || "Server error"
+  });
+});
+
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`Gemini server running on port ${PORT}`);
 });
