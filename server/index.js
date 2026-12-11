@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -7,91 +8,226 @@ dotenv.config();
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "25mb" }));
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const CHAT_MODEL =
+  process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
+const IMAGE_MODEL = "gemini-3.1-flash-image";
+
+const API_KEY = process.env.GEMINI_API_KEY;
+
+// GEMINI REQUEST
+async function geminiRequest(model, body) {
+  if (!API_KEY) {
+    throw new Error("GEMINI_API_KEY is missing in Render");
+  }
+
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": API_KEY
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    console.error("Gemini API Error:", data);
+    throw new Error(
+      data.error?.message || `Gemini API Error ${response.status}`
+    );
+  }
+
+  return data;
+}
+
+// HOME
 app.get("/", (req, res) => {
-  res.send("Personal Assistant AI Server is running!");
+  res.json({
+    success: true,
+    message: "Gemini Personal Assistant Server is running!"
+  });
 });
 
+// CHAT + IMAGE UNDERSTANDING
 app.post("/api/chat", async (req, res) => {
   try {
-    const message = (req.body?.message || "").trim();
-    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+    const {
+      message,
+      history,
+      imageBase64,
+      mimeType
+    } = req.body;
 
-    if (!message) {
+    if (!message || !message.trim()) {
       return res.status(400).json({
+        success: false,
         error: "Message is required"
       });
     }
 
-    if (!process.env.GEMINI_API_KEY) {
-      console.error("GEMINI_API_KEY is missing");
-      return res.status(500).json({
-        error: "AI server error"
+    const contents = [];
+
+    if (Array.isArray(history)) {
+      history.slice(-20).forEach(item => {
+        const text = item.content || item.text;
+
+        if (
+          typeof text === "string" &&
+          text.trim() &&
+          ["user", "assistant", "model"].includes(item.role)
+        ) {
+          contents.push({
+            role:
+              item.role === "assistant" ? "model" : item.role,
+            parts: [{ text }]
+          });
+        }
       });
     }
 
-    // پچھلی گفتگو (آخری 20 پیغامات) کو Gemini کی شکل میں بدلیں
-    const pastContents = history
-      .slice(-20)
-      .filter((m) => m && typeof m.text === "string" && m.text.trim())
-      .map((m) => ({
-        role: m.role === "model" ? "model" : "user",
-        parts: [{ text: m.text }]
-      }));
+    const parts = [{ text: message }];
 
-    const contents = [
-      ...pastContents,
-      { role: "user", parts: [{ text: message }] }
-    ];
+    if (imageBase64) {
+      const cleanBase64 = imageBase64.replace(
+        /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
+        ""
+      );
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+      parts.push({
+        inlineData: {
+          mimeType: mimeType || "image/jpeg",
+          data: cleanBase64
+        }
+      });
+    }
 
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [
-            {
-              text: "You are a helpful personal assistant. Reply in the same language the user writes in (Urdu or English). If the user writes in Roman Urdu, reply in Urdu script."
-            }
-          ]
-        },
-        contents
-      })
+    contents.push({
+      role: "user",
+      parts
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error("Gemini error:", JSON.stringify(data));
-      return res.status(500).json({
-        error: "AI server error"
-      });
-    }
+    const result = await geminiRequest(CHAT_MODEL, {
+      systemInstruction: {
+        parts: [{
+          text:
+            "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English. If the user writes in Roman Urdu, reply in Urdu script."
+        }]
+      },
+      contents
+    });
 
     const reply =
-      data.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
-        .join("") || "No response";
+      result.candidates?.[0]?.content?.parts
+        ?.filter(p => p.text)
+        .map(p => p.text)
+        .join("\n") || "No response from Gemini";
 
-    res.json({ reply });
+    res.json({
+      success: true,
+      reply
+    });
+
   } catch (error) {
-    console.error(error.message);
+    console.error("Chat Error:", error.message);
+
     res.status(500).json({
-      error: "AI server error"
+      success: false,
+      error: error.message
     });
   }
 });
 
+// AI IMAGE GENERATION
+app.post("/api/generate-image", async (req, res) => {
+  try {
+    const { prompt } = req.body;
+
+    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: "Image prompt is required"
+      });
+    }
+
+    console.log("Gemini image generation started");
+
+    const result = await geminiRequest(IMAGE_MODEL, {
+      contents: [{
+        role: "user",
+        parts: [{
+          text: "Generate a high-quality image based on this description: " +
+            prompt.trim()
+        }]
+      }],
+      generationConfig: {
+        responseModalities: ["TEXT", "IMAGE"]
+      }
+    });
+
+    const outputParts =
+      result.candidates?.[0]?.content?.parts || [];
+
+    const imagePart = outputParts.find(
+      part => part.inlineData?.data || part.inline_data?.data
+    );
+
+    if (!imagePart) {
+      console.error("Gemini response:", JSON.stringify(result));
+
+      throw new Error(
+        "Gemini did not return an image. Check model access or API limits."
+      );
+    }
+
+    const imageData =
+      imagePart.inlineData || imagePart.inline_data;
+
+    console.log("Image generated successfully");
+
+    res.json({
+      success: true,
+      imageBase64: imageData.data,
+      mimeType: imageData.mimeType || imageData.mime_type || "image/png"
+    });
+
+  } catch (error) {
+    console.error("Image Generation Error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
+// UNKNOWN ROUTES
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: "Route not found: " + req.originalUrl
+  });
+});
+
+// ERROR HANDLER
+app.use((error, req, res, next) => {
+  console.error("Server Error:", error.message);
+
+  res.status(500).json({
+    success: false,
+    error: error.message || "Server error"
+  });
+});
+
+// START SERVER
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Gemini server running on port ${PORT}`);
 });
