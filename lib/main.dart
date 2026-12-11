@@ -706,6 +706,7 @@ class _ChatPageState extends State<ChatPage> {
   int? speakingIndex;
   bool askedByVoice = false; // آواز سے پوچھا تو جواب بھی آواز میں
   bool ttsWarned = false;
+  bool ignoreSpeech = false; // بھیجنے کے بعد مائیک کے باقی نتیجے نظر انداز کریں
 
   @override
   void initState() {
@@ -857,11 +858,12 @@ class _ChatPageState extends State<ChatPage> {
       }
     } catch (_) {}
 
+    ignoreSpeech = false;
     setState(() => listening = true);
 
     await speech.listen(
       onResult: (result) {
-        if (!mounted) return;
+        if (!mounted || ignoreSpeech) return;
         setState(() {
           controller.text = result.recognizedWords;
           controller.selection = TextSelection.fromPosition(
@@ -873,7 +875,6 @@ class _ChatPageState extends State<ChatPage> {
         if (result.finalResult &&
             controller.text.trim().isNotEmpty &&
             !loading) {
-          setState(() => listening = false);
           askedByVoice = true;
           send();
         }
@@ -931,10 +932,12 @@ class _ChatPageState extends State<ChatPage> {
     final value = controller.text.trim();
     if (value.isEmpty || loading || restoring) return;
 
-    if (listening) {
+    // مائیک مکمل بند کریں تاکہ بھیجے گئے متن کا کوئی نتیجہ باکس میں واپس نہ آئے
+    ignoreSpeech = true;
+    try {
       await speech.cancel();
-      listening = false;
-    }
+    } catch (_) {}
+    listening = false;
 
     final byVoice = askedByVoice;
     askedByVoice = false;
