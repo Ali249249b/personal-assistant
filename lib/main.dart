@@ -314,6 +314,7 @@ class _ChatPageState extends State<ChatPage> {
 
   bool loading = false;
   bool listening = false;
+  bool ignoreResults = false;
   bool speechReady = false;
   int? speakingIndex;
 
@@ -333,7 +334,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
-    speech.stop();
+    speech.cancel();
     tts.stop();
     controller.dispose();
     scroll.dispose();
@@ -400,11 +401,19 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     final localeId = await findLocale();
+
+    if (localeId == null && widget.urdu) {
+      showMsg(
+        'فون میں اردو کی آواز پہچاننا نہیں ملی۔ Google Voice سیٹنگ میں اردو (پاکستان) شامل کریں۔',
+      );
+    }
+
+    ignoreResults = false;
     if (mounted) setState(() => listening = true);
 
     await speech.listen(
       onResult: (result) {
-        if (!mounted) return;
+        if (!mounted || ignoreResults) return;
         setState(() {
           controller.text = result.recognizedWords;
           controller.selection = TextSelection.fromPosition(
@@ -436,8 +445,10 @@ class _ChatPageState extends State<ChatPage> {
     final value = controller.text.trim();
     if (value.isEmpty || loading) return;
 
+    // مائیک بند کریں اور بعد میں آنے والے نتائج نظر انداز کریں
+    ignoreResults = true;
     if (listening) {
-      await speech.stop();
+      await speech.cancel();
       listening = false;
     }
 
@@ -723,7 +734,7 @@ class SettingsPage extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.info_outline, color: Color(0xFF62CFF8)),
             title: Text(urdu ? 'ایپ کے بارے میں' : 'About'),
-            subtitle: const Text('Personal Assistant • Version 1.1.0'),
+            subtitle: const Text('Personal Assistant • Version 1.1.1'),
           ),
         ),
       ],
