@@ -1,9 +1,11 @@
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const PersonalAssistantApp());
 
@@ -11,7 +13,8 @@ class PersonalAssistantApp extends StatefulWidget {
   const PersonalAssistantApp({super.key});
 
   @override
-  State<PersonalAssistantApp> createState() => _PersonalAssistantAppState();
+  State<PersonalAssistantApp> createState() =>
+      _PersonalAssistantAppState();
 }
 
 class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
@@ -295,6 +298,8 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
+// ================= CHAT PAGE WITH MEMORY =================
+
 class ChatPage extends StatefulWidget {
   final bool urdu;
 
@@ -312,15 +317,20 @@ class _ChatPageState extends State<ChatPage> {
   final SpeechToText speech = SpeechToText();
   final FlutterTts tts = FlutterTts();
 
+  static const String storageKey = 'personal_assistant_chat';
+
   bool loading = false;
   bool listening = false;
   bool ignoreResults = false;
   bool speechReady = false;
+  bool restoring = true;
   int? speakingIndex;
 
   @override
   void initState() {
     super.initState();
+    loadMessages();
+
     tts.setCompletionHandler(() {
       if (mounted) setState(() => speakingIndex = null);
     });
@@ -330,6 +340,112 @@ class _ChatPageState extends State<ChatPage> {
     tts.setErrorHandler((_) {
       if (mounted) setState(() => speakingIndex = null);
     });
+  }
+
+  // پرانی گفتگو واپس لائیں
+  Future<void> loadMessages() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(storageKey);
+
+      if (saved != null) {
+        final decoded = jsonDecode(saved);
+
+        if (decoded is List) {
+          messages.addAll(
+            decoded
+                .whereType<Map>()
+                .map((m) => Map<String, dynamic>.from(m))
+                .where((m) => m['pending'] != true),
+          );
+        }
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    setState(() => restoring = false);
+    scrollToBottom();
+  }
+
+  // گفتگو موبائل میں محفوظ کریں
+  Future<void> saveMessages() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      final savedMessages = messages
+          .where((m) => m['pending'] != true)
+          .toList();
+
+      await prefs.setString(
+        storageKey,
+        jsonEncode(savedMessages),
+      );
+    } catch (_) {
+      showMsg(
+        widget.urdu
+            ? 'گفتگو محفوظ نہیں ہو سکی۔'
+            : 'Could not save conversation.',
+      );
+    }
+  }
+
+  // نئی گفتگو
+  Future<void> newChat() async {
+    if (loading) {
+      showMsg(
+        widget.urdu
+            ? 'پہلے موجودہ جواب مکمل ہونے دیں۔'
+            : 'Please wait for the current reply.',
+      );
+      return;
+    }
+
+    if (messages.isEmpty) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(widget.urdu ? 'نئی گفتگو' : 'New Chat'),
+        content: Text(
+          widget.urdu
+              ? 'کیا آپ پرانی گفتگو ختم کرکے نئی گفتگو شروع کرنا چاہتے ہیں؟'
+              : 'Do you want to clear the current conversation and start a new one?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(widget.urdu ? 'نہیں' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(widget.urdu ? 'جی ہاں' : 'Yes'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    await tts.stop();
+    await speech.cancel();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(storageKey);
+
+    if (!mounted) return;
+
+    setState(() {
+      messages.clear();
+      listening = false;
+      speakingIndex = null;
+    });
+
+    showMsg(
+      widget.urdu
+          ? 'نئی گفتگو شروع ہوگئی۔'
+          : 'New conversation started.',
+    );
   }
 
   @override
@@ -343,12 +459,15 @@ class _ChatPageState extends State<ChatPage> {
 
   void showMsg(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
   }
 
   void scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!scroll.hasClients) return;
+
       scroll.animateTo(
         scroll.position.maxScrollExtent,
         duration: const Duration(milliseconds: 250),
@@ -359,17 +478,21 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<String?> findLocale() async {
     final prefix = widget.urdu ? 'ur' : 'en';
+
     try {
       final locales = await speech.locales();
+
       for (final l in locales) {
         if (l.localeId.toLowerCase().startsWith(prefix)) {
           return l.localeId;
         }
       }
     } catch (_) {}
+
     return null;
   }
 
+  // مائیکروفون
   Future<void> toggleListening() async {
     if (listening) {
       await speech.stop();
@@ -383,7 +506,8 @@ class _ChatPageState extends State<ChatPage> {
     if (!speechReady) {
       speechReady = await speech.initialize(
         onStatus: (status) {
-          if ((status == 'done' || status == 'notListening') && mounted) {
+          if ((status == 'done' || status == 'notListening') &&
+              mounted) {
             setState(() => listening = false);
           }
         },
@@ -394,9 +518,11 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     if (!speechReady) {
-      showMsg(widget.urdu
-          ? 'مائیکروفون کی اجازت نہیں ملی یا آواز کی سروس دستیاب نہیں۔'
-          : 'Microphone permission denied or speech service unavailable.');
+      showMsg(
+        widget.urdu
+            ? 'مائیکروفون کی اجازت نہیں ملی یا آواز کی سروس دستیاب نہیں۔'
+            : 'Microphone permission denied or speech service unavailable.',
+      );
       return;
     }
 
@@ -414,6 +540,7 @@ class _ChatPageState extends State<ChatPage> {
     await speech.listen(
       onResult: (result) {
         if (!mounted || ignoreResults) return;
+
         setState(() {
           controller.text = result.recognizedWords;
           controller.selection = TextSelection.fromPosition(
@@ -427,6 +554,7 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  // جواب آواز میں سنیں
   Future<void> toggleSpeak(int index) async {
     if (speakingIndex == index) {
       await tts.stop();
@@ -437,27 +565,32 @@ class _ChatPageState extends State<ChatPage> {
     await tts.stop();
     await tts.setLanguage(widget.urdu ? 'ur-PK' : 'en-US');
     await tts.setSpeechRate(0.45);
+
     if (mounted) setState(() => speakingIndex = index);
+
     await tts.speak(messages[index]['text'] as String);
   }
 
+  // پیغام بھیجیں
   Future<void> send() async {
     final value = controller.text.trim();
-    if (value.isEmpty || loading) return;
 
-    // مائیک بند کریں اور بعد میں آنے والے نتائج نظر انداز کریں
+    if (value.isEmpty || loading || restoring) return;
+
     ignoreResults = true;
+
     if (listening) {
       await speech.cancel();
       listening = false;
     }
 
-    // سرور کو بھیجنے کے لیے پچھلی گفتگو (آخری 20 پیغامات)
     final pastMessages =
         messages.where((m) => m['pending'] != true).toList();
+
     final recent = pastMessages.length > 20
         ? pastMessages.sublist(pastMessages.length - 20)
         : pastMessages;
+
     final historyPayload = recent
         .map((m) => {
               'role': m['user'] == true ? 'user' : 'model',
@@ -467,15 +600,25 @@ class _ChatPageState extends State<ChatPage> {
 
     setState(() {
       loading = true;
-      messages.add({'user': true, 'text': value});
+
+      messages.add({
+        'user': true,
+        'text': value,
+      });
+
       messages.add({
         'user': false,
         'pending': true,
         'text': widget.urdu ? 'جواب آ رہا ہے...' : 'Thinking...',
       });
+
       controller.clear();
     });
+
     scrollToBottom();
+
+    // صارف کا پیغام محفوظ کریں
+    await saveMessages();
 
     String reply;
 
@@ -485,27 +628,43 @@ class _ChatPageState extends State<ChatPage> {
             Uri.parse(
               'https://personal-assistant-server-3u4k.onrender.com/api/chat',
             ),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'message': value, 'history': historyPayload}),
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'message': value,
+              'history': historyPayload,
+            }),
           )
           .timeout(const Duration(seconds: 60));
 
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final data = jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
 
       reply = response.statusCode == 200
           ? (data['reply'] ?? 'No response').toString()
           : (data['error'] ?? 'Server error').toString();
     } catch (e) {
-      reply = widget.urdu ? 'کنکشن کی خرابی: $e' : 'Connection error: $e';
+      reply = widget.urdu
+          ? 'کنکشن کی خرابی: $e'
+          : 'Connection error: $e';
     }
 
     if (!mounted) return;
 
     setState(() {
-      messages.removeLast();
-      messages.add({'user': false, 'text': reply});
+      messages.removeWhere((m) => m['pending'] == true);
+
+      messages.add({
+        'user': false,
+        'text': reply,
+      });
+
       loading = false;
     });
+
+    await saveMessages();
     scrollToBottom();
   }
 
@@ -513,65 +672,105 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Expanded(
-          child: messages.isEmpty
-              ? Center(
-                  child: Text(
-                    widget.urdu
-                        ? 'یہاں اپنی گفتگو شروع کریں۔'
-                        : 'Start a conversation here.',
-                    style: const TextStyle(color: Colors.white60),
+        // اوپر Chat اور New Chat بٹن
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 5,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.urdu ? 'آپ کی گفتگو' : 'Your Conversation',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
                   ),
-                )
-              : ListView.builder(
-                  controller: scroll,
-                  padding: const EdgeInsets.all(14),
-                  itemCount: messages.length,
-                  itemBuilder: (context, i) {
-                    final isUser = messages[i]['user'] as bool;
-                    final pending = messages[i]['pending'] == true;
-
-                    return Align(
-                      alignment: isUser
-                          ? AlignmentDirectional.centerEnd
-                          : AlignmentDirectional.centerStart,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 5),
-                        padding: const EdgeInsets.all(12),
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        decoration: BoxDecoration(
-                          color: isUser
-                              ? const Color(0xFF174A68)
-                              : const Color(0xFF1B293D),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(messages[i]['text'] as String),
-                            if (!isUser && !pending)
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: widget.urdu ? 'سنیں' : 'Listen',
-                                  onPressed: () => toggleSpeak(i),
-                                  icon: Icon(
-                                    speakingIndex == i
-                                        ? Icons.stop_circle_outlined
-                                        : Icons.volume_up_outlined,
-                                    color: const Color(0xFF62CFF8),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
                 ),
+              ),
+              IconButton(
+                tooltip: widget.urdu ? 'نئی گفتگو' : 'New Chat',
+                onPressed: loading || restoring ? null : newChat,
+                icon: const Icon(
+                  Icons.add_comment_outlined,
+                  color: Color(0xFF62CFF8),
+                ),
+              ),
+            ],
+          ),
         ),
+
+        Expanded(
+          child: restoring
+              ? const Center(
+                  child: CircularProgressIndicator(),
+                )
+              : messages.isEmpty
+                  ? Center(
+                      child: Text(
+                        widget.urdu
+                            ? 'یہاں اپنی گفتگو شروع کریں۔'
+                            : 'Start a conversation here.',
+                        style: const TextStyle(color: Colors.white60),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: scroll,
+                      padding: const EdgeInsets.all(14),
+                      itemCount: messages.length,
+                      itemBuilder: (context, i) {
+                        final isUser = messages[i]['user'] as bool;
+                        final pending =
+                            messages[i]['pending'] == true;
+
+                        return Align(
+                          alignment: isUser
+                              ? AlignmentDirectional.centerEnd
+                              : AlignmentDirectional.centerStart,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 5),
+                            padding: const EdgeInsets.all(12),
+                            constraints: const BoxConstraints(
+                              maxWidth: 300,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isUser
+                                  ? const Color(0xFF174A68)
+                                  : const Color(0xFF1B293D),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(messages[i]['text'] as String),
+                                if (!isUser && !pending)
+                                  Align(
+                                    alignment:
+                                        AlignmentDirectional.centerEnd,
+                                    child: IconButton(
+                                      visualDensity:
+                                          VisualDensity.compact,
+                                      tooltip:
+                                          widget.urdu ? 'سنیں' : 'Listen',
+                                      onPressed: () => toggleSpeak(i),
+                                      icon: Icon(
+                                        speakingIndex == i
+                                            ? Icons.stop_circle_outlined
+                                            : Icons.volume_up_outlined,
+                                        color: const Color(0xFF62CFF8),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+        ),
+
         SafeArea(
           top: false,
           child: Padding(
@@ -583,7 +782,9 @@ class _ChatPageState extends State<ChatPage> {
                     controller: controller,
                     decoration: InputDecoration(
                       hintText: listening
-                          ? (widget.urdu ? 'سن رہا ہوں...' : 'Listening...')
+                          ? (widget.urdu
+                              ? 'سن رہا ہوں...'
+                              : 'Listening...')
                           : (widget.urdu
                               ? 'اپنا سوال لکھیں...'
                               : 'Ask your question...'),
@@ -599,7 +800,9 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  onPressed: loading ? null : toggleListening,
+                  onPressed: loading || restoring
+                      ? null
+                      : toggleListening,
                   style: listening
                       ? IconButton.styleFrom(
                           backgroundColor: const Color(0xFFB3261E),
@@ -609,7 +812,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 const SizedBox(width: 6),
                 IconButton.filled(
-                  onPressed: loading ? null : send,
+                  onPressed: loading || restoring ? null : send,
                   icon: const Icon(Icons.send),
                 ),
               ],
@@ -620,6 +823,8 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 }
+
+// ================= TOOLS PAGE =================
 
 class ToolsPage extends StatelessWidget {
   final bool urdu;
@@ -684,6 +889,8 @@ class ToolsPage extends StatelessWidget {
   }
 }
 
+// ================= SETTINGS PAGE =================
+
 class SettingsPage extends StatelessWidget {
   final bool urdu;
   final VoidCallback onLanguage;
@@ -741,6 +948,8 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
+
+// ================= FEATURE PAGE =================
 
 class FeaturePage extends StatelessWidget {
   final bool urdu;
