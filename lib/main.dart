@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
@@ -9,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
+
+import 'tools.dart';
 
 void main() => runApp(const PersonalAssistantApp());
 
@@ -77,7 +78,14 @@ class MainShell extends StatelessWidget {
       HomePage(
         urdu: urdu,
         onOpen: (i) {
-          if (i == 0 || i == 1) {
+          if (i == 4) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => WikiSearchPage(urdu: urdu),
+              ),
+            );
+          } else if (i == 0 || i == 1) {
             onTab(1);
           } else if (i == 2) {
             Navigator.push(
@@ -309,6 +317,8 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
 
   bool analyzing = false;
   bool generating = false;
+  bool serverImageOk = true; // سرور ناکام ہو تو مفت سروس
+  bool usedFree = false;
 
   String get chooseText =>
       widget.urdu ? 'گیلری سے تصویر منتخب کریں' : 'Choose from Gallery';
@@ -444,41 +454,62 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
     setState(() {
       generating = true;
       generatedImage = null;
+      usedFree = false;
     });
 
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$serverUrl/api/generate-image'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'prompt': prompt}),
-          )
-          .timeout(const Duration(seconds: 180));
+    Uint8List? result;
+    String? error;
+    var free = false;
 
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
+    // 1) پہلے آپ کا سرور (Gemini)
+    if (serverImageOk) {
+      try {
+        final response = await http
+            .post(
+              Uri.parse('$serverUrl/api/generate-image'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'prompt': prompt}),
+            )
+            .timeout(const Duration(seconds: 180));
 
-      if (response.statusCode == 200 &&
-          data['imageBase64'] != null) {
-        final bytes = base64Decode(data['imageBase64']);
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
 
-        if (!mounted) return;
-
-        setState(() {
-          generatedImage = bytes;
-        });
-      } else {
-        showMessage(
-          (data['error'] ?? 'Image generation failed').toString(),
-        );
+        if (response.statusCode == 200 && data['imageBase64'] != null) {
+          result = base64Decode(data['imageBase64']);
+        } else {
+          error = (data['error'] ?? 'Image generation failed').toString();
+          serverImageOk = false;
+        }
+      } catch (e) {
+        error = e.toString();
+        serverImageOk = false;
       }
-    } catch (e) {
+    }
+
+    // 2) سرور ناکام ہو تو مفت سروس
+    if (result == null) {
+      try {
+        result = await freeImage(prompt);
+        free = result != null;
+      } catch (e) {
+        error = e.toString();
+      }
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      generating = false;
+      generatedImage = result;
+      usedFree = free;
+    });
+
+    if (result == null) {
       showMessage(
         widget.urdu
-            ? 'تصویر نہیں بن سکی: $e'
-            : 'Image generation failed: $e',
+            ? 'تصویر نہیں بن سکی: $error'
+            : 'Image generation failed: $error',
       );
-    } finally {
-      if (mounted) setState(() => generating = false);
     }
   }
 
@@ -624,7 +655,8 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
           if (generatedImage != null) ...[
             const SizedBox(height: 25),
             Text(
-              widget.urdu ? 'آپ کی بنائی گئی تصویر' : 'Your Generated Image',
+              (widget.urdu ? 'آپ کی بنائی گئی تصویر' : 'Your Generated Image') +
+                  (usedFree ? (widget.urdu ? ' (مفت سروس)' : ' (free service)') : ''),
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -672,6 +704,8 @@ class _ChatPageState extends State<ChatPage> {
   bool speechReady = false;
   bool restoring = true;
   int? speakingIndex;
+  bool askedByVoice = false; // آواز سے پوچھا تو جواب بھی آواز میں
+  bool ttsWarned = false;
 
   @override
   void initState() {
@@ -834,11 +868,29 @@ class _ChatPageState extends State<ChatPage> {
             TextPosition(offset: controller.text.length),
           );
         });
+
+        // بولنا ختم ہو جائے تو خود بخود بھیج دیں
+        if (result.finalResult &&
+            controller.text.trim().isNotEmpty &&
+            !loading) {
+          setState(() => listening = false);
+          askedByVoice = true;
+          send();
+        }
       },
       localeId: localeId,
       listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 4),
     );
+  }
+
+  // آواز میں پڑھنے سے پہلے علامتیں اور لنکس ہٹا دیں
+  String cleanForSpeech(String s) {
+    return s
+        .replaceAll(RegExp(r'https?://\S+'), '')
+        .replaceAll(RegExp(r'[*#_`>~|]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   Future<void> toggleSpeak(int index) async {
@@ -849,11 +901,30 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     await tts.stop();
-    await tts.setLanguage(widget.urdu ? 'ur-PK' : 'en-US');
+
+    final lang = widget.urdu ? 'ur-PK' : 'en-US';
+
+    try {
+      final available = await tts.isLanguageAvailable(lang);
+      if (available != true && !ttsWarned) {
+        ttsWarned = true;
+        showMsg(
+          widget.urdu
+              ? 'فون میں اردو آواز انسٹال نہیں۔ سیٹنگز > ٹیکسٹ ٹو اسپیچ > Google میں اردو وائس ڈاؤن لوڈ کریں۔'
+              : 'Voice not installed. Install it in Settings > Text-to-speech.',
+        );
+      }
+    } catch (_) {}
+
+    await tts.setLanguage(lang);
     await tts.setSpeechRate(0.45);
+    await tts.setPitch(1.0);
+
+    final text = cleanForSpeech(messages[index]['text'] as String);
+    if (text.isEmpty) return;
 
     setState(() => speakingIndex = index);
-    await tts.speak(messages[index]['text'] as String);
+    await tts.speak(text);
   }
 
   Future<void> send() async {
@@ -864,6 +935,9 @@ class _ChatPageState extends State<ChatPage> {
       await speech.cancel();
       listening = false;
     }
+
+    final byVoice = askedByVoice;
+    askedByVoice = false;
 
     final past = messages.where((m) => m['pending'] != true).toList();
     final recent = past.length > 20
@@ -891,6 +965,7 @@ class _ChatPageState extends State<ChatPage> {
     await saveMessages();
 
     String reply;
+    var ok = false;
 
     try {
       final response = await http.post(
@@ -904,6 +979,7 @@ class _ChatPageState extends State<ChatPage> {
 
       final data = jsonDecode(utf8.decode(response.bodyBytes));
 
+      ok = response.statusCode == 200;
       reply = response.statusCode == 200
           ? (data['reply'] ?? 'No response').toString()
           : (data['error'] ?? 'Server error').toString();
@@ -923,6 +999,11 @@ class _ChatPageState extends State<ChatPage> {
 
     await saveMessages();
     scrollToBottom();
+
+    // آواز سے سوال کیا تھا تو جواب بول کر سنائیں
+    if (byVoice && ok && mounted) {
+      toggleSpeak(messages.length - 1);
+    }
   }
 
   @override
@@ -1099,6 +1180,7 @@ class ToolsPage extends StatelessWidget {
             onTap: onImageStudio,
           ),
         ),
+        ...extraToolCards(context, urdu),
       ],
     );
   }
