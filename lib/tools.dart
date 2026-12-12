@@ -71,11 +71,15 @@ class TextTool {
   final String hintUr;
   final IconData icon;
 
+  /// اگر true ہو تو متن لکھے بغیر بھی "شروع کریں" چل جاتا ہے
+  final bool inputOptional;
+
   /// ہر آپشن: [value, englishLabel, urduLabel]
   final List<List<String>> options;
   final String Function(String input, String option, bool urdu) prompt;
 
   TextTool({
+    this.inputOptional = false,
     required this.titleEn,
     required this.titleUr,
     required this.subEn,
@@ -158,6 +162,63 @@ final List<TextTool> textTools = [
           'Reply with only the result:\n\n$input';
     },
   ),
+  TextTool(
+    titleEn: 'Daily Plan',
+    titleUr: 'روزمرہ منصوبہ',
+    subEn: 'Turn your tasks into a realistic day plan',
+    subUr: 'اپنے کاموں سے آج کا عملی منصوبہ بنائیں',
+    hintEn: 'List today\'s tasks, e.g. gym, call client, study 2 hours...',
+    hintUr: 'آج کے کام لکھیں، مثلاً: دفتر کا کام، ورزش، دو گھنٹے پڑھائی...',
+    icon: Icons.event_note,
+    options: [
+      ['balanced', 'Balanced day', 'متوازن دن'],
+      ['work', 'Work focus', 'کام پر توجہ'],
+      ['study', 'Study focus', 'پڑھائی پر توجہ'],
+      ['light', 'Light day', 'ہلکا پھلکا دن'],
+    ],
+    prompt: (input, option, urdu) {
+      final styles = <String, String>{
+        'balanced': 'a balanced day with work, rest, meals and some free time',
+        'work': 'a work-focused day with deep-work blocks and short breaks',
+        'study': 'a study-focused day with focused sessions and revision breaks',
+        'light': 'a light, low-pressure day with only the essentials',
+      };
+      final style = styles[option] ?? styles['balanced']!;
+      final lang = urdu ? 'Urdu' : 'the same language as the tasks';
+      return 'Make a realistic daily plan for $style, using these tasks. '
+          'Use time blocks (morning, afternoon, evening) and include prayer, '
+          'meal and rest breaks where sensible. Keep it short and practical '
+          'and do not invent tasks that are not listed except breaks. '
+          'Write the answer in $lang. '
+          'Reply with only the plan:\n\n$input';
+    },
+  ),
+  TextTool(
+    titleEn: 'Daily Motivation',
+    titleUr: 'حوصلہ افزا بات',
+    subEn: 'A fresh short motivating thought',
+    subUr: 'ہر بار نئی مختصر حوصلہ افزا بات',
+    hintEn: 'Optional: how are you feeling or what is on your mind?',
+    hintUr: 'اختیاری: آپ کیسا محسوس کر رہے ہیں یا کس بارے میں سوچ رہے ہیں؟',
+    icon: Icons.auto_awesome,
+    inputOptional: true,
+    options: [
+      ['motivation', 'Motivation', 'حوصلہ'],
+      ['calm', 'Calm', 'سکون'],
+      ['gratitude', 'Gratitude', 'شکر'],
+      ['focus', 'Focus', 'توجہ'],
+    ],
+    prompt: (input, option, urdu) {
+      final lang = urdu ? 'Urdu' : 'English';
+      final context = input.trim().isEmpty
+          ? ''
+          : '\n\nThe person shared this about their day: $input';
+      return 'Write one short original $option thought of 2-3 sentences, '
+          'in $lang, in a warm and sincere tone. '
+          'Do not attribute it to any real person and do not use '
+          'a famous quote. Reply with only the thought.$context';
+    },
+  ),
 ];
 
 class TextToolPage extends StatefulWidget {
@@ -184,7 +245,7 @@ class _TextToolPageState extends State<TextToolPage> {
 
   Future<void> run() async {
     final input = controller.text.trim();
-    if (input.isEmpty || loading) return;
+    if ((input.isEmpty && !widget.tool.inputOptional) || loading) return;
 
     setState(() {
       loading = true;
