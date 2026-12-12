@@ -1311,6 +1311,33 @@ class SettingsPage extends StatelessWidget {
             leading: const Icon(Icons.info_outline, color: Color(0xFF62CFF8)),
             title: Text(urdu ? 'ایپ کے بارے میں' : 'About'),
             subtitle: const Text('Personal Assistant'),
+            onTap: () => showAboutDialog(
+              context: context,
+              applicationName: 'Personal Assistant',
+              applicationVersion: '1.0.0',
+              applicationIcon: const Icon(
+                Icons.auto_awesome,
+                color: Color(0xFF62CFF8),
+                size: 40,
+              ),
+              children: [
+                Text(
+                  urdu
+                      ? 'اردو اور انگریزی میں آپ کا ذاتی AI اسسٹنٹ۔\n\n'
+                          '• چیٹ اور آواز سے سوال و جواب\n'
+                          '• امیج اسٹوڈیو\n'
+                          '• مترجم، خلاصہ اور تحریر میں مدد\n'
+                          '• روزمرہ منصوبہ اور حوصلہ افزا بات\n'
+                          '• ویکیپیڈیا سرچ'
+                      : 'Your personal AI assistant in Urdu and English.\n\n'
+                          '• Chat and voice Q&A\n'
+                          '• Image Studio\n'
+                          '• Translator, summarizer and writing helper\n'
+                          '• Daily plan and daily motivation\n'
+                          '• Wikipedia search',
+                ),
+              ],
+            ),
           ),
         ),
       ],
