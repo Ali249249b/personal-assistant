@@ -29,6 +29,16 @@ Future<String> askAssistant(String message) async {
 
 bool hasArabicScript(String s) => RegExp(r'[؀-ۿ]').hasMatch(s);
 
+/// Gemini کبھی کبھی مارک ڈاؤن (** اور *) لکھ دیتا ہے۔
+/// ایپ سادہ متن دکھاتی ہے، اس لیے علامتیں ہٹا کر صاف نکات بنائیں۔
+String stripMarkdown(String s) {
+  return s
+      .replaceAll(RegExp(r'\*\*|__'), '')
+      .replaceAllMapped(RegExp(r'^[ \t]*\*[ \t]+', multiLine: true), (_) => '• ')
+      .replaceAll(RegExp(r'^#+[ \t]+', multiLine: true), '')
+      .trim();
+}
+
 /// مفت امیج سروس (Pollinations) - کوئی API key نہیں چاہیے
 Future<Uint8List?> freeImage(String prompt) async {
   var englishPrompt = prompt;
@@ -190,6 +200,9 @@ final List<TextTool> textTools = [
           'meal and rest breaks where sensible. Keep it short and practical '
           'and do not invent tasks that are not listed except breaks. '
           'Write the answer in $lang. '
+          'Use plain text only: no markdown, no asterisks, no bold. '
+          'Put each time block on its own line like "صبح: ..." or '
+          '"Morning: ..." followed by short lines starting with "- ". '
           'Reply with only the plan:\n\n$input';
     },
   ),
@@ -213,10 +226,15 @@ final List<TextTool> textTools = [
       final context = input.trim().isEmpty
           ? ''
           : '\n\nThe person shared this about their day: $input';
+      final address = urdu
+          ? 'Address the reader respectfully with "آپ" '
+              '(never "تم" or "تو"). '
+          : '';
       return 'Write one short original $option thought of 2-3 sentences, '
-          'in $lang, in a warm and sincere tone. '
+          'in $lang, in a warm and sincere tone. $address'
           'Do not attribute it to any real person and do not use '
-          'a famous quote. Reply with only the thought.$context';
+          'a famous quote. Plain text only, no markdown. '
+          'Reply with only the thought.$context';
     },
   ),
 ];
@@ -264,7 +282,7 @@ class _TextToolPageState extends State<TextToolPage> {
     if (!mounted) return;
     setState(() {
       loading = false;
-      result = out;
+      result = stripMarkdown(out);
     });
   }
 
