@@ -698,6 +698,9 @@ class _ChatPageState extends State<ChatPage> {
   final FlutterTts tts = FlutterTts();
 
   static const String storageKey = 'personal_assistant_chat';
+  static const String voiceKey = 'voice_gender';
+
+  String voiceGender = 'female'; // 'female' یا 'male'
 
   bool loading = false;
   bool listening = false;
@@ -725,6 +728,7 @@ class _ChatPageState extends State<ChatPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(storageKey);
+      voiceGender = prefs.getString(voiceKey) == 'male' ? 'male' : 'female';
 
       if (saved != null) {
         final decoded = jsonDecode(saved);
@@ -894,6 +898,66 @@ class _ChatPageState extends State<ChatPage> {
         .trim();
   }
 
+  // مرد / عورت کی آواز کا انتخاب محفوظ کریں
+  Future<void> setVoiceGender(String gender) async {
+    if (gender == voiceGender) return;
+    setState(() => voiceGender = gender);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(voiceKey, gender);
+    } catch (_) {}
+    showMsg(
+      widget.urdu
+          ? (gender == 'male' ? 'مردانہ آواز منتخب ہو گئی۔' : 'زنانہ آواز منتخب ہو گئی۔')
+          : (gender == 'male' ? 'Male voice selected.' : 'Female voice selected.'),
+    );
+  }
+
+  // فون کی آوازوں میں سے مرد/عورت کی آواز چنیں۔
+  // اگر نام سے پہچان نہ ہو سکے تو صرف پچ (آواز کی باریکی) بدلتی ہے،
+  // جو ہر فون پر کام کرتی ہے۔
+  Future<void> applyVoice(String lang) async {
+    final male = voiceGender == 'male';
+
+    try {
+      final voices = await tts.getVoices;
+      if (voices is List) {
+        final key = lang.toLowerCase().replaceAll('_', '-');
+        final sameLang = <Map<String, String>>[];
+
+        for (final v in voices) {
+          if (v is! Map) continue;
+          final m = v.map((k, val) => MapEntry(k.toString(), val.toString()));
+          final loc = (m['locale'] ?? '').toLowerCase().replaceAll('_', '-');
+          if (loc == key) sameLang.add(m);
+        }
+
+        bool hasWord(Map<String, String> m, String word) =>
+            (m['name'] ?? '').toLowerCase().contains(word);
+
+        Map<String, String>? pick;
+        for (final m in sameLang) {
+          final isFemale = hasWord(m, 'female');
+          final isMale = hasWord(m, 'male') && !isFemale;
+          if (male ? isMale : isFemale) {
+            pick = m;
+            break;
+          }
+        }
+
+        if (pick != null) {
+          await tts.setVoice({
+            'name': pick['name']!,
+            'locale': pick['locale']!,
+          });
+        }
+      }
+    } catch (_) {}
+
+    // مرد کی آواز بھاری، عورت کی ہلکی
+    await tts.setPitch(male ? 0.7 : 1.15);
+  }
+
   Future<void> toggleSpeak(int index) async {
     if (speakingIndex == index) {
       await tts.stop();
@@ -919,7 +983,7 @@ class _ChatPageState extends State<ChatPage> {
 
     await tts.setLanguage(lang);
     await tts.setSpeechRate(0.45);
-    await tts.setPitch(1.0);
+    await applyVoice(lang);
 
     final text = cleanForSpeech(messages[index]['text'] as String);
     if (text.isEmpty) return;
@@ -1034,6 +1098,26 @@ class _ChatPageState extends State<ChatPage> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: widget.urdu ? 'آواز' : 'Voice',
+                icon: Icon(
+                  voiceGender == 'male' ? Icons.man : Icons.woman,
+                  color: const Color(0xFF62CFF8),
+                ),
+                onSelected: setVoiceGender,
+                itemBuilder: (context) => [
+                  CheckedPopupMenuItem<String>(
+                    value: 'female',
+                    checked: voiceGender == 'female',
+                    child: Text(widget.urdu ? 'زنانہ آواز' : 'Female voice'),
+                  ),
+                  CheckedPopupMenuItem<String>(
+                    value: 'male',
+                    checked: voiceGender == 'male',
+                    child: Text(widget.urdu ? 'مردانہ آواز' : 'Male voice'),
+                  ),
+                ],
               ),
               IconButton(
                 onPressed: loading || restoring ? null : newChat,
