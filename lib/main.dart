@@ -1439,6 +1439,21 @@ class SettingsPage extends StatelessWidget {
                           '• Daily plan and daily motivation\n'
                           '• Wikipedia search',
                 ),
+                const Divider(height: 28),
+                Text(
+                  urdu ? 'بنانے والے: عبدالرحمٰن' : 'Developer: Abdul Rehman',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const SelectableText(
+                  'Ali6066767@gmail.com',
+                  textDirection: TextDirection.ltr,
+                ),
+                const SizedBox(height: 4),
+                const SelectableText(
+                  '+92 300 6369224',
+                  textDirection: TextDirection.ltr,
+                ),
               ],
             ),
           ),
