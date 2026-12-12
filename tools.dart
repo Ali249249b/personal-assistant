@@ -277,7 +277,13 @@ class _TextToolPageState extends State<TextToolPage> {
         widget.tool.prompt(input, option, widget.urdu),
       );
     } catch (e) {
-      out = widget.urdu ? 'خرابی: $e' : 'Error: $e';
+      final text = e.toString();
+      // سرور کا سادہ پیغام دکھائیں، باقی تکنیکی تفصیل نہیں
+      out = text.startsWith('Exception: ')
+          ? text.substring(11)
+          : widget.urdu
+              ? 'کنکشن کی خرابی، دوبارہ کوشش کریں۔'
+              : 'Connection error, please try again.';
     }
 
     if (!mounted) return;
@@ -520,7 +526,9 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
           if (loading) const Center(child: CircularProgressIndicator()),
           if (error != null)
             Text(
-              widget.urdu ? 'تلاش میں خرابی: $error' : 'Search error: $error',
+              widget.urdu
+                  ? 'تلاش میں خرابی، دوبارہ کوشش کریں۔'
+                  : 'Search failed, please try again.',
             ),
           if (!loading && error == null && searched && results.isEmpty)
             Text(widget.urdu ? 'کوئی نتیجہ نہیں ملا۔' : 'No results found.'),
