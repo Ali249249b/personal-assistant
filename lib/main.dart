@@ -269,6 +269,15 @@ class HomePage extends StatelessWidget {
             toolButton(t('All Tools', 'تمام ٹولز'), onAllTools),
           ],
         ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            toolButton(
+              t('Today\'s News', 'آج کی خبریں'),
+              () => open(context, NewsPage(urdu: urdu)),
+            ),
+          ],
+        ),
       ],
     );
   }

@@ -547,6 +547,249 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
   }
 }
 
+// ================= آج کی خبریں (ایکسپریس نیوز کی مفت RSS فیڈ) =================
+
+const String newsFeedUrl = 'https://www.express.pk/feed/';
+
+class NewsItem {
+  final String title;
+  final String summary;
+  final String link;
+  final String time;
+  final List<String> categories;
+
+  const NewsItem({
+    required this.title,
+    required this.summary,
+    required this.link,
+    required this.time,
+    required this.categories,
+  });
+}
+
+/// HTML کے ٹیگ اور خاص کوڈ (&amp; وغیرہ) ہٹا کر صاف متن بنائیں
+String cleanFeedText(String s) {
+  const named = <String, String>{
+    'amp': '&',
+    'lt': '<',
+    'gt': '>',
+    'quot': '"',
+    'apos': "'",
+    'nbsp': ' ',
+    'hellip': '…',
+  };
+
+  return s
+      .replaceAll('<![CDATA[', '')
+      .replaceAll(']]>', '')
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAllMapped(RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);'), (m) {
+        final code = m[1]!;
+        if (code.startsWith('#')) {
+          final number = code.startsWith('#x')
+              ? int.tryParse(code.substring(2), radix: 16)
+              : int.tryParse(code.substring(1));
+          if (number == null || number > 0x10FFFF) return m[0]!;
+          return String.fromCharCode(number);
+        }
+        return named[code] ?? m[0]!;
+      })
+      .trim();
+}
+
+List<NewsItem> parseNews(String xml) {
+  List<String> tags(String block, String name) =>
+      RegExp('<$name>(.*?)</$name>', dotAll: true)
+          .allMatches(block)
+          .map((m) => cleanFeedText(m[1]!))
+          .toList();
+
+  String first(String block, String name) {
+    final found = tags(block, name);
+    return found.isEmpty ? '' : found.first;
+  }
+
+  return RegExp(r'<item>(.*?)</item>', dotAll: true)
+      .allMatches(xml)
+      .map((m) {
+        final block = m[1]!;
+        final date = RegExp(r'(\d{1,2} [A-Za-z]{3}) \d{2,4} (\d{2}:\d{2})')
+            .firstMatch(first(block, 'pubDate'));
+
+        return NewsItem(
+          title: first(block, 'title'),
+          summary: first(block, 'description'),
+          link: first(block, 'link'),
+          time: date == null ? '' : '${date[1]}  ${date[2]}',
+          categories: tags(block, 'category'),
+        );
+      })
+      .where((item) => item.title.isNotEmpty)
+      .toList();
+}
+
+class NewsPage extends StatefulWidget {
+  final bool urdu;
+
+  const NewsPage({super.key, required this.urdu});
+
+  @override
+  State<NewsPage> createState() => _NewsPageState();
+}
+
+class _NewsPageState extends State<NewsPage> {
+  // [فیڈ میں زمرے کا نام، انگریزی لیبل، اردو لیبل]
+  static const sections = [
+    ['', 'All', 'تازہ ترین'],
+    ['پاکستان', 'Pakistan', 'پاکستان'],
+    ['انٹر نیشنل', 'World', 'دنیا'],
+    ['کھیل', 'Sports', 'کھیل'],
+  ];
+
+  String section = '';
+  bool loading = true;
+  bool failed = false;
+  List<NewsItem> items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    if (!mounted) return;
+    setState(() {
+      loading = true;
+      failed = false;
+    });
+
+    try {
+      final response = await http.get(
+        Uri.parse(newsFeedUrl),
+        headers: {'User-Agent': 'PersonalAssistantApp/1.0 (Flutter)'},
+      ).timeout(const Duration(seconds: 45));
+
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}');
+      }
+
+      final found = parseNews(utf8.decode(response.bodyBytes));
+      if (found.isEmpty) throw Exception('No news in feed');
+
+      if (!mounted) return;
+      setState(() => items = found);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = section.isEmpty
+        ? items
+        : items.where((i) => i.categories.contains(section)).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.urdu ? 'آج کی خبریں' : 'Today\'s News'),
+        actions: [
+          IconButton(
+            onPressed: loading ? null : load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(18),
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final s in sections)
+                  ChoiceChip(
+                    label: Text(widget.urdu ? s[2] : s[1]),
+                    selected: section == s[0],
+                    onSelected: (_) => setState(() => section = s[0]),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (loading) const Center(child: CircularProgressIndicator()),
+            if (failed)
+              Text(
+                widget.urdu
+                    ? 'خبریں نہیں آ سکیں۔ انٹرنیٹ دیکھیں اور دوبارہ کوشش کریں۔'
+                    : 'Could not load news. Check your internet and try again.',
+              ),
+            if (!loading && !failed && shown.isEmpty)
+              Text(
+                widget.urdu
+                    ? 'اس حصے میں ابھی کوئی خبر نہیں۔'
+                    : 'No news in this section right now.',
+              ),
+            for (final item in shown)
+              Directionality(
+                textDirection: TextDirection.rtl, // خبریں اردو میں ہیں
+                child: Card(
+                  color: const Color(0xFF251F45),
+                  child: ExpansionTile(
+                    key: ValueKey(item.link),
+                    title: Text(
+                      item.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      item.time,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.right,
+                    ),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SelectableText(item.summary),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: item.link));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('لنک کاپی ہو گیا')),
+                            );
+                          },
+                          icon: const Icon(Icons.link),
+                          label: const Text('پوری خبر کا لنک'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (items.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text(
+                  'ماخذ: ایکسپریس نیوز',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFB7AFD9)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ================= ٹولز پیج میں شامل ہونے والے کارڈز =================
 
 List<Widget> extraToolCards(BuildContext context, bool urdu) {
@@ -572,6 +815,12 @@ List<Widget> extraToolCards(BuildContext context, bool urdu) {
   }
 
   return [
+    card(
+      Icons.newspaper,
+      urdu ? 'آج کی خبریں' : 'Today\'s News',
+      urdu ? 'پاکستان، دنیا اور کھیل' : 'Pakistan, world and sports',
+      () => NewsPage(urdu: urdu),
+    ),
     for (final tool in textTools)
       card(
         tool.icon,
