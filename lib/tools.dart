@@ -317,7 +317,7 @@ class _TextToolPageState extends State<TextToolPage> {
             decoration: InputDecoration(
               hintText: widget.urdu ? tool.hintUr : tool.hintEn,
               filled: true,
-              fillColor: const Color(0xFF172438),
+              fillColor: const Color(0xFF251F45),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
@@ -344,7 +344,7 @@ class _TextToolPageState extends State<TextToolPage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF1B293D),
+                color: const Color(0xFF251F45),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -366,7 +366,7 @@ class _TextToolPageState extends State<TextToolPage> {
                       },
                       icon: const Icon(
                         Icons.copy,
-                        color: Color(0xFF62CFF8),
+                        color: Color(0xFFC4B5FD),
                       ),
                     ),
                   ),
@@ -504,7 +504,7 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
             decoration: InputDecoration(
               hintText: widget.urdu ? 'کچھ تلاش کریں...' : 'Search for...',
               filled: true,
-              fillColor: const Color(0xFF172438),
+              fillColor: const Color(0xFF251F45),
               suffixIcon: IconButton(
                 onPressed: loading ? null : search,
                 icon: const Icon(Icons.search),
@@ -525,7 +525,7 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
             Text(widget.urdu ? 'کوئی نتیجہ نہیں ملا۔' : 'No results found.'),
           for (var i = 0; i < results.length; i++)
             Card(
-              color: const Color(0xFF142238),
+              color: const Color(0xFF251F45),
               child: ExpansionTile(
                 initiallyExpanded: i == 0,
                 title: Text(
@@ -557,9 +557,9 @@ List<Widget> extraToolCards(BuildContext context, bool urdu) {
     Widget Function() page,
   ) {
     return Card(
-      color: const Color(0xFF142238),
+      color: const Color(0xFF251F45),
       child: ListTile(
-        leading: Icon(icon, color: const Color(0xFF62CFF8)),
+        leading: Icon(icon, color: const Color(0xFFC4B5FD)),
         title: Text(title),
         subtitle: Text(sub),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),
