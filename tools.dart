@@ -561,6 +561,9 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
 
 const String newsFeedUrl = 'https://www.express.pk/feed/';
 
+// ایکسپریس کی فیڈ خالی یا بند ہو تو BBC اردو
+const String backupFeedUrl = 'https://feeds.bbci.co.uk/urdu/rss.xml';
+
 class NewsItem {
   final String title;
   final String summary;
@@ -607,6 +610,28 @@ String cleanFeedText(String s) {
       .trim();
 }
 
+/// GMT وقت میں 5 گھنٹے جمع کریں
+String pakistanTime(String pubDate, String fallback) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final m = RegExp(r'(\d{1,2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2})')
+      .firstMatch(pubDate);
+  if (m == null || !months.contains(m[2])) return fallback;
+
+  final t = DateTime.utc(
+    int.parse(m[3]!),
+    months.indexOf(m[2]!) + 1,
+    int.parse(m[1]!),
+    int.parse(m[4]!),
+    int.parse(m[5]!),
+  ).add(const Duration(hours: 5));
+
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.day} ${months[t.month - 1]}  ${two(t.hour)}:${two(t.minute)}';
+}
+
 List<NewsItem> parseNews(String xml) {
   List<String> tags(String block, String name) =>
       RegExp('<$name>(.*?)</$name>', dotAll: true)
@@ -626,11 +651,16 @@ List<NewsItem> parseNews(String xml) {
         final date = RegExp(r'(\d{1,2} [A-Za-z]{3}) \d{2,4} (\d{2}:\d{2})')
             .firstMatch(first(block, 'pubDate'));
 
+        var time = date == null ? '' : '${date[1]}  ${date[2]}';
+        if (date != null && first(block, 'pubDate').endsWith('GMT')) {
+          time = pakistanTime(first(block, 'pubDate'), time);
+        }
+
         return NewsItem(
           title: first(block, 'title'),
           summary: first(block, 'description'),
           link: first(block, 'link'),
-          time: date == null ? '' : '${date[1]}  ${date[2]}',
+          time: time,
           categories: tags(block, 'category'),
         );
       })
@@ -670,15 +700,15 @@ class _NewsPageState extends State<NewsPage> {
   // خرابی کی مختصر وجہ، تاکہ مسئلہ پہچانا جا سکے
   String reason = '';
 
-  Future<String> fetchFeed() async {
+  Future<String> fetchFeed(String url) async {
     final response = await http.get(
-      Uri.parse(newsFeedUrl),
+      Uri.parse(url),
       headers: {
         'User-Agent':
             'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*',
       },
-    ).timeout(const Duration(seconds: 60));
+    ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
       throw Exception('HTTP ${response.statusCode}');
@@ -701,10 +731,10 @@ class _NewsPageState extends State<NewsPage> {
       setState(() => items = parseNews(saved));
     }
 
-    // کمزور انٹرنیٹ کے لیے دو کوششیں
-    for (var attempt = 1; attempt <= 2; attempt++) {
+    // پہلے ایکسپریس، پھر BBC؛ کمزور انٹرنیٹ کے لیے دونوں دو بار
+    for (final url in [newsFeedUrl, backupFeedUrl, newsFeedUrl, backupFeedUrl]) {
       try {
-        final xml = await fetchFeed();
+        final xml = await fetchFeed(url);
         final found = parseNews(xml);
         if (found.isEmpty) throw Exception('No news in feed');
 
@@ -750,7 +780,10 @@ class _NewsPageState extends State<NewsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = section.isEmpty
+    // BBC کی فیڈ میں زمرے نہیں ہوتے
+    final hasSections = items.any((i) => i.categories.isNotEmpty);
+
+    final shown = section.isEmpty || !hasSections
         ? items
         : items.where((i) => i.categories.contains(section)).toList();
 
@@ -770,7 +803,10 @@ class _NewsPageState extends State<NewsPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(18),
           children: [
-            Wrap(
+            if (items.isNotEmpty && !hasSections)
+              Text(widget.urdu ? 'ذریعہ: BBC اردو' : 'Source: BBC Urdu'),
+            if (hasSections)
+             Wrap(
               spacing: 8,
               runSpacing: 4,
               children: [
