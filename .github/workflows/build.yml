@@ -36,6 +36,24 @@ jobs:
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|</manifest>|    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService"/>\n        </intent>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE"/>\n        </intent>\n    </queries>\n</manifest>|' android/app/src/main/AndroidManifest.xml
 
+      - name: Use files uploaded to the repository root
+        run: |
+          for f in main.dart tools.dart; do
+            if [ -f "$f" ]; then mv "$f" "lib/$f"; fi
+          done
+
+      - name: Set app icon
+        run: |
+          RES=android/app/src/main/res
+          for item in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read -r density legacy full <<< "$item"
+            convert icon.png -gravity center -crop 682x682+0+0 +repage -resize ${legacy}x${legacy} "$RES/mipmap-$density/ic_launcher.png"
+            convert icon.png -resize ${full}x${full} "$RES/mipmap-$density/ic_launcher_foreground.png"
+          done
+          mkdir -p "$RES/mipmap-anydpi-v26"
+          printf '%s\n' '<resources><color name="ic_launcher_background">#00041E</color></resources>' > "$RES/values/ic_launcher_background.xml"
+          printf '%s\n' '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' '    <background android:drawable="@color/ic_launcher_background"/>' '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>' '</adaptive-icon>' > "$RES/mipmap-anydpi-v26/ic_launcher.xml"
+
       - name: Install dependencies
         run: flutter pub get
 
