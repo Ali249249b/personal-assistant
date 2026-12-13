@@ -162,6 +162,9 @@ app.get("/", (req, res) => {
   });
 });
 
+// ہندی، بنگالی اور دیگر ہندوستانی رسم الخط (دنڈا ۔ کے علاوہ)
+const INDIC = /[\u0900-\u0963\u0966-\u0DFF]/;
+
 // CHAT + IMAGE UNDERSTANDING
 app.post("/api/chat", async (req, res) => {
   try {
@@ -220,21 +223,36 @@ app.post("/api/chat", async (req, res) => {
       parts
     });
 
-    const result = await geminiRequest(CHAT_MODEL, {
-      systemInstruction: {
-        parts: [{
-          text:
-            "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English. If the user writes in Roman Urdu, reply in Urdu script."
-        }]
-      },
-      contents
-    });
+    const askGemini = async () => {
+      const result = await geminiRequest(CHAT_MODEL, {
+        systemInstruction: {
+          parts: [{
+            text:
+              "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English. If the user writes in Roman Urdu, reply in Urdu script. " +
+              "When replying in Urdu, use only the Urdu (Perso-Arabic) script, plus Latin letters for English technical terms and code. Never mix in Devanagari, Bengali or other Indic characters inside words."
+          }]
+        },
+        contents
+      });
 
-    const reply =
-      result.candidates?.[0]?.content?.parts
+      return result.candidates?.[0]?.content?.parts
         ?.filter(p => p.text)
         .map(p => p.text)
         .join("\n") || "No response from Gemini";
+    };
+
+    let reply = await askGemini();
+
+    // اردو جواب میں ہندی/بنگالی حروف آ جائیں تو دو بار تک دوبارہ بنوائیں
+    const userUsedIndic = INDIC.test(message);
+    for (let i = 0; i < 2 && !userUsedIndic && INDIC.test(reply) && /[\u0600-\u06FF]/.test(reply); i++) {
+      try {
+        reply = await askGemini();
+      } catch (e) {
+        console.error("Retry failed:", e.message);
+        break;
+      }
+    }
 
     res.json({
       success: true,

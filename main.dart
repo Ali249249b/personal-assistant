@@ -1272,7 +1272,10 @@ class _ChatPageState extends State<ChatPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(messages[i]['text'] as String),
+                                if (isUser)
+                                  Text(messages[i]['text'] as String)
+                                else
+                                  FormattedReply(messages[i]['text'] as String),
                                 if (!isUser && !pending)
                                   Align(
                                     alignment: AlignmentDirectional.centerEnd,
@@ -1471,6 +1474,83 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// جواب کے ** اور ``` والے نشان ہٹا کر صاف شکل میں دکھائیں
+class FormattedReply extends StatelessWidget {
+  const FormattedReply(this.text, {super.key});
+
+  final String text;
+
+  List<InlineSpan> boldSpans(String s) {
+    final pieces = s.split('**');
+    // نشان جوڑوں میں نہ ہوں تو متن ویسا ہی رہنے دیں
+    if (pieces.length.isEven) return [TextSpan(text: s)];
+    return [
+      for (var i = 0; i < pieces.length; i++)
+        TextSpan(
+          text: pieces[i],
+          style: i.isOdd ? const TextStyle(fontWeight: FontWeight.bold) : null,
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final blocks = <Widget>[];
+    final buffer = <String>[];
+    var inCode = false;
+
+    void flush() {
+      final joined = buffer.join('\n');
+      buffer.clear();
+      if (joined.trim().isEmpty) return;
+
+      if (inCode) {
+        // کوڈ ہمیشہ بائیں سے دائیں
+        blocks.add(
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.black38,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: SelectableText(
+              joined,
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ),
+        );
+      } else {
+        blocks.add(Text.rich(TextSpan(children: boldSpans(joined))));
+      }
+    }
+
+    for (final line in text.split('\n')) {
+      if (line.trimLeft().startsWith('```')) {
+        flush();
+        inCode = !inCode;
+        continue;
+      }
+      buffer.add(
+        inCode
+            ? line
+            : line
+                .replaceFirst(RegExp(r'^\s*#{1,6}\s+'), '')
+                .replaceFirst(RegExp(r'^(\s*)[*-]\s+'), '• ')
+                .replaceAll('`', ''),
+      );
+    }
+    flush();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: blocks,
     );
   }
 }
