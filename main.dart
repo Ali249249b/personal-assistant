@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart';
@@ -1065,6 +1066,14 @@ class _ChatPageState extends State<ChatPage> {
     await tts.setPitch(male ? 0.7 : 1.15);
   }
 
+  Future<void> copyMessage(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(widget.urdu ? 'کاپی ہو گیا' : 'Copied')),
+    );
+  }
+
   Future<void> toggleSpeak(int index) async {
     if (speakingIndex == index) {
       await tts.stop();
@@ -1259,7 +1268,11 @@ class _ChatPageState extends State<ChatPage> {
                           alignment: isUser
                               ? AlignmentDirectional.centerEnd
                               : AlignmentDirectional.centerStart,
-                          child: Container(
+                          child: GestureDetector(
+                           // پیغام دبا کر رکھیں تو کاپی ہو جائے
+                           onLongPress: () =>
+                               copyMessage(messages[i]['text'] as String),
+                           child: Container(
                             margin: const EdgeInsets.symmetric(vertical: 5),
                             padding: const EdgeInsets.all(12),
                             constraints: const BoxConstraints(maxWidth: 300),
@@ -1277,20 +1290,31 @@ class _ChatPageState extends State<ChatPage> {
                                 else
                                   FormattedReply(messages[i]['text'] as String),
                                 if (!isUser && !pending)
-                                  Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: IconButton(
-                                      onPressed: () => toggleSpeak(i),
-                                      icon: Icon(
-                                        speakingIndex == i
-                                            ? Icons.stop_circle_outlined
-                                            : Icons.volume_up_outlined,
-                                        color: const Color(0xFFC4B5FD),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      IconButton(
+                                        onPressed: () => copyMessage(
+                                            messages[i]['text'] as String),
+                                        icon: const Icon(
+                                          Icons.copy,
+                                          color: Color(0xFFC4B5FD),
+                                        ),
                                       ),
-                                    ),
+                                      IconButton(
+                                        onPressed: () => toggleSpeak(i),
+                                        icon: Icon(
+                                          speakingIndex == i
+                                              ? Icons.stop_circle_outlined
+                                              : Icons.volume_up_outlined,
+                                          color: const Color(0xFFC4B5FD),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                               ],
                             ),
+                           ),
                           ),
                         );
                       },
