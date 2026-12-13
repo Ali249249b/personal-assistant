@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'main.dart' show serverUrl;
@@ -666,6 +667,25 @@ class _NewsPageState extends State<NewsPage> {
     load();
   }
 
+  // خرابی کی مختصر وجہ، تاکہ مسئلہ پہچانا جا سکے
+  String reason = '';
+
+  Future<String> fetchFeed() async {
+    final response = await http.get(
+      Uri.parse(newsFeedUrl),
+      headers: {
+        'User-Agent':
+            'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+      },
+    ).timeout(const Duration(seconds: 60));
+
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    return utf8.decode(response.bodyBytes, allowMalformed: true);
+  }
+
   Future<void> load() async {
     if (!mounted) return;
     setState(() {
@@ -673,27 +693,39 @@ class _NewsPageState extends State<NewsPage> {
       failed = false;
     });
 
-    try {
-      final response = await http.get(
-        Uri.parse(newsFeedUrl),
-        headers: {'User-Agent': 'PersonalAssistantApp/1.0 (Flutter)'},
-      ).timeout(const Duration(seconds: 45));
+    final prefs = await SharedPreferences.getInstance();
 
-      if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}');
-      }
-
-      final found = parseNews(utf8.decode(response.bodyBytes));
-      if (found.isEmpty) throw Exception('No news in feed');
-
-      if (!mounted) return;
-      setState(() => items = found);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => failed = true);
-    } finally {
-      if (mounted) setState(() => loading = false);
+    // پہلے محفوظ خبریں دکھا دیں
+    final saved = prefs.getString('news_cache');
+    if (saved != null && items.isEmpty && mounted) {
+      setState(() => items = parseNews(saved));
     }
+
+    // کمزور انٹرنیٹ کے لیے دو کوششیں
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      try {
+        final xml = await fetchFeed();
+        final found = parseNews(xml);
+        if (found.isEmpty) throw Exception('No news in feed');
+
+        await prefs.setString('news_cache', xml);
+        if (!mounted) return;
+        setState(() {
+          items = found;
+          loading = false;
+        });
+        return;
+      } catch (e) {
+        final text = e.toString();
+        reason = text.length > 80 ? text.substring(0, 80) : text;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      failed = true;
+      loading = false;
+    });
   }
 
   /// پوری خبر براؤزر میں کھولیں، نہ کھلے تو لنک کاپی کر دیں
@@ -757,6 +789,12 @@ class _NewsPageState extends State<NewsPage> {
                 widget.urdu
                     ? 'خبریں نہیں آ سکیں۔ انٹرنیٹ دیکھیں اور دوبارہ کوشش کریں۔'
                     : 'Could not load news. Check your internet and try again.',
+              ),
+            if (failed)
+              Text(
+                reason,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(fontSize: 11, color: Colors.white54),
               ),
             if (!loading && !failed && shown.isEmpty)
               Text(
