@@ -1,12 +1,63 @@
 import express from "express";
-import cors from "cors";
 import dotenv from "dotenv";
 
 dotenv.config();
 
 const app = express();
 
-app.use(cors());
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+// ================= استعمال کی حد =================
+// گنتی سرور کی میموری میں رہتی ہے، سرور دوبارہ چلنے پر صفر ہو جاتی ہے
+const LIMITS = {
+  chat: { perMinute: 15, perDay: 200, totalPerDay: 1000 },
+  image: { perMinute: 4, perDay: 30, totalPerDay: 100 }
+};
+
+const DAY = 24 * 60 * 60 * 1000;
+let counts = new Map();
+let currentDay = 0;
+
+function limit(type) {
+  const max = LIMITS[type];
+
+  return (req, res, next) => {
+    const now = Date.now();
+    const day = Math.floor(now / DAY);
+
+    if (day !== currentDay) {
+      currentDay = day;
+      counts = new Map();
+    }
+
+    const ip = req.headers["cf-connecting-ip"] || req.ip;
+    const rules = [
+      [`${type}:m:${ip}:${Math.floor(now / 60000)}`, max.perMinute],
+      [`${type}:d:${ip}`, max.perDay],
+      [`${type}:total`, max.totalPerDay]
+    ];
+
+    if (rules.some(([key, allowed]) => (counts.get(key) || 0) >= allowed)) {
+      return res.status(429).json({
+        success: false,
+        error: "استعمال کی حد پوری ہو گئی ہے، کچھ دیر بعد کوشش کریں۔ (Usage limit reached, please try later.)"
+      });
+    }
+
+    rules.forEach(([key]) => counts.set(key, (counts.get(key) || 0) + 1));
+    next();
+  };
+}
+
+// حد کی جانچ بڑی درخواست پڑھنے سے پہلے ہو
+app.use("/api/chat", limit("chat"));
+app.use("/api/generate-image", limit("image"));
+
+// صارف کو سرور کی اندرونی تفصیل نہ دکھائیں (اصل غلطی Render کے log میں رہتی ہے)
+const SAFE_ERROR =
+  "سرور میں مسئلہ ہے، کچھ دیر بعد دوبارہ کوشش کریں۔ (Server error, please try again later.)";
+
 app.use(express.json({ limit: "25mb" }));
 
 const CHAT_MODEL =
@@ -111,6 +162,9 @@ app.get("/", (req, res) => {
   });
 });
 
+// ہندی، بنگالی اور دیگر ہندوستانی رسم الخط (دنڈا ۔ کے علاوہ)
+const INDIC = /[\u0900-\u0963\u0966-\u0DFF]/;
+
 // CHAT + IMAGE UNDERSTANDING
 app.post("/api/chat", async (req, res) => {
   try {
@@ -169,21 +223,36 @@ app.post("/api/chat", async (req, res) => {
       parts
     });
 
-    const result = await geminiRequest(CHAT_MODEL, {
-      systemInstruction: {
-        parts: [{
-          text:
-            "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English. If the user writes in Roman Urdu, reply in Urdu script."
-        }]
-      },
-      contents
-    });
+    const askGemini = async () => {
+      const result = await geminiRequest(CHAT_MODEL, {
+        systemInstruction: {
+          parts: [{
+            text:
+              "You are a helpful personal assistant. Reply in the same language as the user. Support Urdu and English. If the user writes in Roman Urdu, reply in Urdu script. " +
+              "When replying in Urdu, use only the Urdu (Perso-Arabic) script, plus Latin letters for English technical terms and code. Never mix in Devanagari, Bengali or other Indic characters inside words."
+          }]
+        },
+        contents
+      });
 
-    const reply =
-      result.candidates?.[0]?.content?.parts
+      return result.candidates?.[0]?.content?.parts
         ?.filter(p => p.text)
         .map(p => p.text)
         .join("\n") || "No response from Gemini";
+    };
+
+    let reply = await askGemini();
+
+    // اردو جواب میں ہندی/بنگالی حروف آ جائیں تو دو بار تک دوبارہ بنوائیں
+    const userUsedIndic = INDIC.test(message);
+    for (let i = 0; i < 2 && !userUsedIndic && INDIC.test(reply) && /[\u0600-\u06FF]/.test(reply); i++) {
+      try {
+        reply = await askGemini();
+      } catch (e) {
+        console.error("Retry failed:", e.message);
+        break;
+      }
+    }
 
     res.json({
       success: true,
@@ -195,7 +264,7 @@ app.post("/api/chat", async (req, res) => {
 
     res.status(500).json({
       success: false,
-      error: error.message
+      error: SAFE_ERROR
     });
   }
 });
@@ -280,7 +349,7 @@ app.post("/api/generate-image", async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      error: `Image generation failed. Gemini: ${geminiError}. Free: ${error.message}`
+      error: SAFE_ERROR
     });
   }
 });
@@ -289,7 +358,7 @@ app.post("/api/generate-image", async (req, res) => {
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    error: "Route not found: " + req.originalUrl
+    error: "Route not found"
   });
 });
 
@@ -297,9 +366,9 @@ app.use((req, res) => {
 app.use((error, req, res, next) => {
   console.error("Server Error:", error.message);
 
-  res.status(500).json({
+  res.status(error.status || 500).json({
     success: false,
-    error: error.message || "Server error"
+    error: SAFE_ERROR
   });
 });
 
