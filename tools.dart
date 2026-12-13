@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'main.dart' show serverUrl;
 
@@ -758,23 +759,12 @@ class _NewsPageState extends State<NewsPage> {
     });
   }
 
-  /// پوری خبر براؤزر میں کھولیں، نہ کھلے تو لنک کاپی کر دیں
-  Future<void> openFullNews(String link) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(
-        Uri.parse(link),
-        mode: LaunchMode.inAppBrowserView,
-      );
-    } catch (_) {
-      opened = false;
-    }
-    if (opened || !mounted) return;
-
-    await Clipboard.setData(ClipboardData(text: link));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('خبر نہیں کھلی، لنک کاپی ہو گیا')),
+  /// پوری خبر ایپ کے اندر ہی کھولیں
+  void openFullNews(String link) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ArticlePage(url: link, urdu: widget.urdu),
+      ),
     );
   }
 
@@ -933,4 +923,90 @@ List<Widget> extraToolCards(BuildContext context, bool urdu) {
       () => WikiSearchPage(urdu: urdu),
     ),
   ];
+}
+
+// ================= ایپ کے اندر براؤزر =================
+
+class ArticlePage extends StatefulWidget {
+  final String url;
+  final bool urdu;
+
+  const ArticlePage({super.key, required this.url, required this.urdu});
+
+  @override
+  State<ArticlePage> createState() => _ArticlePageState();
+}
+
+class _ArticlePageState extends State<ArticlePage> {
+  late final WebViewController web;
+  int progress = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    web = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onProgress: (value) {
+            if (mounted) setState(() => progress = value);
+          },
+          // صرف ویب صفحے کھلیں، اشتہار کسی دوسری ایپ کو نہ کھول سکیں
+          onNavigationRequest: (request) {
+            final scheme = Uri.tryParse(request.url)?.scheme;
+            return scheme == 'https' || scheme == 'http'
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent;
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(widget.url));
+  }
+
+  Future<void> goBack() async {
+    if (await web.canGoBack()) {
+      await web.goBack();
+    } else if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) goBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close),
+          ),
+          title: Text(widget.urdu ? 'پوری خبر' : 'Full story'),
+          actions: [
+            IconButton(
+              onPressed: () => web.reload(),
+              icon: const Icon(Icons.refresh),
+            ),
+            IconButton(
+              tooltip: widget.urdu ? 'Chrome میں کھولیں' : 'Open in Chrome',
+              onPressed: () => launchUrl(
+                Uri.parse(widget.url),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.open_in_browser),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (progress < 100) LinearProgressIndicator(value: progress / 100),
+            Expanded(child: WebViewWidget(controller: web)),
+          ],
+        ),
+      ),
+    );
+  }
 }
