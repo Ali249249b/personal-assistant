@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'main.dart' show serverUrl;
 
@@ -940,16 +941,27 @@ class ArticlePage extends StatefulWidget {
 class _ArticlePageState extends State<ArticlePage> {
   late final WebViewController web;
   int progress = 0;
+  String error = '';
 
   @override
   void initState() {
     super.initState();
     web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white)
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (value) {
             if (mounted) setState(() => progress = value);
+          },
+          onPageStarted: (_) {
+            if (mounted) setState(() => error = '');
+          },
+          onWebResourceError: (e) {
+            // صرف اصل صفحے کی خرابی دکھائیں، اشتہاروں کی نہیں
+            if (e.isForMainFrame == true && mounted) {
+              setState(() => error = e.description);
+            }
           },
           // صرف ویب صفحے کھلیں، اشتہار کسی دوسری ایپ کو نہ کھول سکیں
           onNavigationRequest: (request) {
@@ -1003,7 +1015,24 @@ class _ArticlePageState extends State<ArticlePage> {
         body: Column(
           children: [
             if (progress < 100) LinearProgressIndicator(value: progress / 100),
-            Expanded(child: WebViewWidget(controller: web)),
+            if (error.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  widget.urdu
+                      ? 'صفحہ نہیں کھلا، ری فریش کریں۔\n$error'
+                      : 'Page did not load, tap refresh.\n$error',
+                ),
+              ),
+            Expanded(
+              // کچھ فونز پر عام طریقے سے کالی سکرین آتی ہے، اس لیے hybrid composition
+              child: WebViewWidget.fromPlatformCreationParams(
+                params: AndroidWebViewWidgetCreationParams(
+                  controller: web.platform,
+                  displayWithHybridComposition: true,
+                ),
+              ),
+            ),
           ],
         ),
       ),
