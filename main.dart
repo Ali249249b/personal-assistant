@@ -32,19 +32,33 @@ class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
   bool startListening = false; // ہوم کا مائیک دبانے پر
 
   @override
+  void initState() {
+    super.initState();
+    loadLanguage();
+  }
+
+  Future<void> loadLanguage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool('urdu');
+      if (saved != null && mounted) setState(() => urdu = saved);
+    } catch (_) {}
+  }
+
+  Future<void> toggleLanguage() async {
+    setState(() => urdu = !urdu);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('urdu', urdu);
+    } catch (_) {}
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Personal Assistant',
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF17132B),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFA78BFA),
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: appTheme(),
       builder: (context, child) => Directionality(
         textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
         child: child!,
@@ -52,7 +66,7 @@ class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
       home: MainShell(
         urdu: urdu,
         tab: tab,
-        onLanguage: () => setState(() => urdu = !urdu),
+        onLanguage: toggleLanguage,
         onTab: (v) => setState(() => tab = v),
         startListening: startListening,
         onMic: () => setState(() {
@@ -63,6 +77,61 @@ class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
       ),
     );
   }
+}
+
+/// پوری ایپ کا ایک ہی انداز
+ThemeData appTheme() {
+  const background = Color(0xFF17132B);
+  const surface = Color(0xFF251F45);
+  const outline = Color(0xFF4C4380);
+  const accent = Color(0xFFA78BFA);
+  final rounded =
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    // فونٹ build کے وقت شامل ہوتا ہے؛ نہ ملے تو فون کا اپنا فونٹ چلتا ہے
+    fontFamily: 'NotoNaskh',
+    scaffoldBackgroundColor: background,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: Brightness.dark,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: background,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: true,
+    ),
+    cardTheme: CardThemeData(
+      color: surface,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      shape: rounded,
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      backgroundColor: Color(0xFF201A3D),
+      indicatorColor: outline,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: surface,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: outline),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 50),
+        shape: rounded,
+      ),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
 }
 
 class MainShell extends StatelessWidget {
@@ -98,6 +167,7 @@ class MainShell extends StatelessWidget {
       ),
       ChatPage(
         urdu: urdu,
+        active: tab == 1,
         startListening: startListening,
         onListenStarted: onListenStarted,
       ),
@@ -117,15 +187,9 @@ class MainShell extends StatelessWidget {
 
     return Scaffold(
       appBar: tab == 0 ? null : AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.auto_awesome, color: Color(0xFFC4B5FD)),
-            SizedBox(width: 9),
-            Text(
-              'Personal Assistant',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
+        title: Text(
+          t('Personal Assistant', 'ذاتی معاون'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
@@ -134,11 +198,18 @@ class MainShell extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(child: pages[tab]),
+      body: SafeArea(
+        child: IndexedStack(
+          index: tab,
+          children: [
+            for (var i = 0; i < pages.length; i++)
+              TickerMode(enabled: tab == i, child: pages[i]),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: onTab,
-        backgroundColor: const Color(0xFF201A3D),
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
@@ -186,22 +257,27 @@ class HomePage extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  Widget toolButton(String label, VoidCallback onPressed) {
+  Widget toolButton(IconData icon, String label, VoidCallback onPressed) {
     return Expanded(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF251F45),
-          foregroundColor: const Color(0xFFF5F3FF),
-          minimumSize: const Size.fromHeight(60),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+            child: Column(
+              children: [
+                Icon(icon, size: 30, color: const Color(0xFFC4B5FD)),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 15),
+                ),
+              ],
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 16),
         ),
       ),
     );
@@ -249,11 +325,13 @@ class HomePage extends StatelessWidget {
         Row(
           children: [
             toolButton(
+              Icons.image_outlined,
               t('Image Studio', 'امیج اسٹوڈیو'),
               () => open(context, ImageStudioPage(urdu: urdu)),
             ),
             const SizedBox(width: 10),
             toolButton(
+              Icons.translate,
               t('Translator', 'مترجم'),
               () => open(context, TextToolPage(urdu: urdu, tool: textTools[0])),
             ),
@@ -263,17 +341,19 @@ class HomePage extends StatelessWidget {
         Row(
           children: [
             toolButton(
+              Icons.event_note,
               t('Daily Plan', 'روزمرہ منصوبہ'),
               () => open(context, TextToolPage(urdu: urdu, tool: textTools[3])),
             ),
             const SizedBox(width: 10),
-            toolButton(t('All Tools', 'تمام ٹولز'), onAllTools),
+            toolButton(Icons.grid_view, t('All Tools', 'تمام ٹولز'), onAllTools),
           ],
         ),
         const SizedBox(height: 10),
         Row(
           children: [
             toolButton(
+              Icons.newspaper,
               t('Today\'s News', 'آج کی خبریں'),
               () => open(context, NewsPage(urdu: urdu)),
             ),
@@ -777,10 +857,12 @@ class ChatPage extends StatefulWidget {
   final bool urdu;
   final bool startListening;
   final VoidCallback onListenStarted;
+  final bool active;
 
   const ChatPage({
     super.key,
     required this.urdu,
+    required this.active,
     required this.startListening,
     required this.onListenStarted,
   });
@@ -822,6 +904,27 @@ class _ChatPageState extends State<ChatPage> {
     tts.setErrorHandler((_) {
       if (mounted) setState(() => speakingIndex = null);
     });
+  }
+
+  @override
+  void didUpdateWidget(ChatPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // چیٹ سے باہر جائیں تو مائیک بند کر دیں
+    if (oldWidget.active && !widget.active && listening) {
+      ignoreSpeech = true;
+      listening = false;
+      speech.cancel();
+    }
+
+    // ہوم کا مائیک دبایا گیا
+    if (widget.startListening && !oldWidget.startListening && !restoring) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onListenStarted();
+        if (!listening && !loading) toggleListening();
+      });
+    }
   }
 
   Future<void> loadMessages() async {
@@ -1184,7 +1287,7 @@ class _ChatPageState extends State<ChatPage> {
     scrollToBottom();
 
     // آواز سے سوال کیا تھا تو جواب بول کر سنائیں
-    if (byVoice && ok && mounted) {
+    if (byVoice && ok && mounted && widget.active) {
       toggleSpeak(messages.length - 1);
     }
   }
@@ -1196,6 +1299,47 @@ class _ChatPageState extends State<ChatPage> {
     controller.dispose();
     scroll.dispose();
     super.dispose();
+  }
+
+  Widget emptyChat() {
+    final questions = widget.urdu
+        ? [
+            'مجھے آج کے لیے کوئی مفید مشورہ دیں',
+            'ایک چھٹی کی درخواست لکھ دیں',
+            'آسان اور جلدی بننے والا کھانا بتائیں',
+          ]
+        : [
+            'Give me a useful tip for today',
+            'Write a leave application',
+            'Suggest a quick, easy meal',
+          ];
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Icon(Icons.auto_awesome, size: 48, color: Color(0xFFC4B5FD)),
+            const SizedBox(height: 14),
+            Text(
+              widget.urdu ? 'میں کیا مدد کروں؟' : 'How can I help?',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 18),
+            for (final q in questions)
+              Card(
+                child: ListTile(
+                  title: Text(q, textAlign: TextAlign.center),
+                  onTap: () {
+                    controller.text = q;
+                    send();
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -1249,13 +1393,7 @@ class _ChatPageState extends State<ChatPage> {
           child: restoring
               ? const Center(child: CircularProgressIndicator())
               : messages.isEmpty
-                  ? Center(
-                      child: Text(
-                        widget.urdu
-                            ? 'یہاں اپنی گفتگو شروع کریں۔'
-                            : 'Start a conversation here.',
-                      ),
-                    )
+                  ? emptyChat()
                   : ListView.builder(
                       controller: scroll,
                       padding: const EdgeInsets.all(14),

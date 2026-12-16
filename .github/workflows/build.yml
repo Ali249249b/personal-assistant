@@ -56,6 +56,23 @@ jobs:
           printf '%s\n' '<resources><color name="ic_launcher_background">#00041E</color></resources>' > "$RES/values/ic_launcher_background.xml"
           printf '%s\n' '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' '    <background android:drawable="@color/ic_launcher_background"/>' '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>' '</adaptive-icon>' > "$RES/mipmap-anydpi-v26/ic_launcher.xml"
 
+      - name: Add Urdu font
+        run: |
+          mkdir -p fonts
+          URL='https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf'
+          if curl -sSfL --retry 3 -o fonts/NotoNaskh.ttf "$URL"; then
+            printf '\n  fonts:\n    - family: NotoNaskh\n      fonts:\n        - asset: fonts/NotoNaskh.ttf\n' >> pubspec.yaml
+          else
+            echo "::warning::Urdu font download failed, using the phone font"
+          fi
+
+      - name: Set splash screen
+        run: |
+          RES=android/app/src/main/res
+          mkdir -p "$RES/drawable" "$RES/drawable-v21" "$RES/values-v31" "$RES/values-night-v31"
+          printf '%s\n' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item><color android:color="#17132B"/></item>' '    <item><bitmap android:gravity="center" android:src="@mipmap/ic_launcher"/></item>' '</layer-list>' | tee "$RES/drawable/launch_background.xml" > "$RES/drawable-v21/launch_background.xml"
+          printf '%s\n' '<resources>' '    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">' '        <item name="android:windowBackground">@drawable/launch_background</item>' '        <item name="android:windowSplashScreenBackground">#17132B</item>' '    </style>' '</resources>' | tee "$RES/values-v31/styles.xml" > "$RES/values-night-v31/styles.xml"
+
       - name: Install dependencies
         run: flutter pub get
 
