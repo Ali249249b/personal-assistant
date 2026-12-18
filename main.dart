@@ -185,17 +185,7 @@ class MainShell extends StatelessWidget {
         startListening: startListening,
         onListenStarted: onListenStarted,
       ),
-      ToolsPage(
-        urdu: urdu,
-        onImageStudio: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ImageStudioPage(urdu: urdu),
-            ),
-          );
-        },
-      ),
+      ToolsPage(urdu: urdu),
       SettingsPage(urdu: urdu, onLanguage: onLanguage),
     ];
 
@@ -339,28 +329,16 @@ class HomePage extends StatelessWidget {
         Row(
           children: [
             toolButton(
-              Icons.image_outlined,
-              t('Image Studio', 'امیج اسٹوڈیو'),
-              () => open(context, ImageStudioPage(urdu: urdu)),
-            ),
-            const SizedBox(width: 10),
-            toolButton(
               Icons.translate,
               t('Translator', 'مترجم'),
               () => open(context, TextToolPage(urdu: urdu, tool: textTools[0])),
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
+            const SizedBox(width: 10),
             toolButton(
               Icons.event_note,
               t('Daily Plan', 'روزمرہ منصوبہ'),
               () => open(context, TextToolPage(urdu: urdu, tool: textTools[3])),
             ),
-            const SizedBox(width: 10),
-            toolButton(Icons.grid_view, t('All Tools', 'تمام ٹولز'), onAllTools),
           ],
         ),
         const SizedBox(height: 10),
@@ -371,6 +349,8 @@ class HomePage extends StatelessWidget {
               t('Today\'s News', 'آج کی خبریں'),
               () => open(context, NewsPage(urdu: urdu)),
             ),
+            const SizedBox(width: 10),
+            toolButton(Icons.grid_view, t('All Tools', 'تمام ٹولز'), onAllTools),
           ],
         ),
       ],
@@ -1528,13 +1508,8 @@ class _ChatPageState extends State<ChatPage> {
 
 class ToolsPage extends StatelessWidget {
   final bool urdu;
-  final VoidCallback onImageStudio;
 
-  const ToolsPage({
-    super.key,
-    required this.urdu,
-    required this.onImageStudio,
-  });
+  const ToolsPage({super.key, required this.urdu});
 
   @override
   Widget build(BuildContext context) {
@@ -1546,21 +1521,6 @@ class ToolsPage extends StatelessWidget {
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
-        Card(
-          color: AppColors.surface,
-          child: ListTile(
-            leading: const Icon(
-              Icons.image,
-              color: AppColors.accentSoft,
-            ),
-            title: Text(urdu ? 'امیج اسٹوڈیو' : 'Image Studio'),
-            subtitle: Text(
-              urdu ? 'تصاویر منتخب کریں اور بنائیں' : 'Analyze and create images',
-            ),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: onImageStudio,
-          ),
-        ),
         ...extraToolCards(context, urdu),
       ],
     );
@@ -1686,12 +1646,10 @@ class SettingsPage extends StatelessWidget {
                 Text(
                   urdu
                       ? '• چیٹ اور آواز سے سوال و جواب\n'
-                          '• امیج اسٹوڈیو\n'
                           '• مترجم، خلاصہ اور تحریر میں مدد\n'
                           '• روزمرہ منصوبہ اور حوصلہ افزا بات\n'
                           '• آج کی خبریں اور ویکیپیڈیا سرچ'
                       : '• Chat and voice Q&A\n'
-                          '• Image Studio\n'
                           '• Translator, summarizer and writing helper\n'
                           '• Daily plan and daily motivation\n'
                           '• Today\'s news and Wikipedia search',
