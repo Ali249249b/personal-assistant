@@ -1,4 +1,4 @@
-// دوست v3.2 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.2.1 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
@@ -21,6 +21,60 @@ const _green2 = Color(0xFF3B82F6);
 const _gold = Color(0xFFF2C14E);
 const _card = Color(0xFF101B38);
 const _purple = Color(0xFF8B5CF6);
+
+/// آواز کی پسند — نرم آواز پہلے سے طے ہے تاکہ آواز بھاری نہ لگے۔
+const _voicePresets = <String, List<double>>{
+  'نرم آواز': [1.2, 0.45],
+  'مردانہ آواز': [0.85, 0.46],
+  'عام آواز': [1.0, 0.47],
+};
+
+Future<void> _applyTtsVoice(FlutterTts tts,
+    {String? preset, double? pitch, double? rate}) async {
+  final p = await SharedPreferences.getInstance();
+  // پرانی بھاری آواز والی سیٹنگ ایک بار نرم آواز سے بدل دیں۔
+  if (!(p.getBool('voice_v321') ?? false)) {
+    await p.setBool('voice_v321', true);
+    await p.setString('voice_name', 'نرم آواز');
+    await p.setDouble('voice_pitch', 1.2);
+    await p.setDouble('voice_rate', 0.45);
+  }
+  final name = preset ?? p.getString('voice_name') ?? 'نرم آواز';
+  final values = _voicePresets[name] ?? _voicePresets['نرم آواز']!;
+  await tts.setLanguage('ur-PK');
+  await tts.setVolume(1.0);
+  await tts.setPitch(pitch ?? p.getDouble('voice_pitch') ?? values[0]);
+  await tts.setSpeechRate(rate ?? p.getDouble('voice_rate') ?? values[1]);
+  // فون میں اردو آواز موجود ہو تو پسند کے مطابق چننے کی کوشش کریں۔
+  try {
+    final voices = await tts.getVoices;
+    if (voices is List) {
+      final urduVoices = voices.where((v) {
+        if (v is! Map) return false;
+        final locale = '${v['locale'] ?? ''}'.toLowerCase();
+        return locale.startsWith('ur');
+      }).toList();
+      Map? chosen;
+      for (final v in urduVoices) {
+        final n = '${(v as Map)['name'] ?? ''}'.toLowerCase();
+        final female = n.contains('female') || n.contains('woman');
+        final male = n.contains('male') || n.contains('man');
+        if (name == 'نرم آواز' && female) chosen = v;
+        if (name == 'مردانہ آواز' && male && !female) chosen = v;
+        if (chosen != null) break;
+      }
+      chosen ??= urduVoices.isNotEmpty ? urduVoices.first as Map : null;
+      if (chosen != null) {
+        await tts.setVoice({
+          'name': '${chosen['name']}',
+          'locale': '${chosen['locale']}',
+        });
+      }
+    }
+  } catch (_) {
+    // آواز نہ ملے تو فون کی عام اردو آواز ہی چلے گی۔
+  }
+}
 
 class DostApp extends StatelessWidget {
   const DostApp({super.key});
@@ -130,7 +184,7 @@ class _SplashPageState extends State<SplashPage>
                     color: Colors.white,
                     letterSpacing: 1.5)),
             const SizedBox(height: 6),
-            const Text('Your AI Assistant · v3.2',
+            const Text('Your AI Assistant · v3.2.1',
                 style: TextStyle(fontSize: 18, color: Colors.white70)),
             const SizedBox(height: 44),
             SizedBox(
@@ -562,12 +616,7 @@ class _HomePageState extends State<HomePage>
     _init();
   }
 
-  Future<void> _applyVoice() async {
-    final p = await SharedPreferences.getInstance();
-    await _tts.setLanguage('ur-PK');
-    await _tts.setPitch(p.getDouble('voice_pitch') ?? 0.9);
-    await _tts.setSpeechRate(p.getDouble('voice_rate') ?? 0.48);
-  }
+  Future<void> _applyVoice() => _applyTtsVoice(_tts);
 
   Future<void> _init() async {
     _ready = await _stt.initialize(
@@ -1048,27 +1097,23 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _ctrl = TextEditingController();
   final _tts = FlutterTts();
-  double _pitch = 0.9;
-  double _rate = 0.48;
-  String _voiceName = 'مردانہ';
+  double _pitch = 1.2;
+  double _rate = 0.45;
+  String _voiceName = 'نرم آواز';
 
-  static const _voices = <String, List<double>>{
-    'مردانہ': [0.8, 0.48],
-    'زنانہ': [1.25, 0.5],
-    'عام': [1.0, 0.48],
-    'بچہ': [1.5, 0.55],
-    'بزرگ': [0.65, 0.42],
-  };
+  static const _voices = _voicePresets;
 
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance().then((p) {
+    _applyTtsVoice(_tts).then((_) => SharedPreferences.getInstance()).then((p) {
       setState(() {
         _ctrl.text = p.getString('gemini_key') ?? '';
-        _pitch = p.getDouble('voice_pitch') ?? 0.9;
-        _rate = p.getDouble('voice_rate') ?? 0.48;
-        _voiceName = p.getString('voice_name') ?? 'مردانہ';
+        _pitch = p.getDouble('voice_pitch') ?? 1.2;
+        _rate = p.getDouble('voice_rate') ?? 0.45;
+        _voiceName = _voices.containsKey(p.getString('voice_name'))
+            ? p.getString('voice_name')!
+            : 'نرم آواز';
       });
     });
   }
@@ -1081,11 +1126,9 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _testVoice() async {
-    await _tts.setLanguage('ur-PK');
-    await _tts.setPitch(_pitch);
-    await _tts.setSpeechRate(_rate);
-    await _tts
-        .speak('السلام علیکم علی! میں آپ کا دوست ہوں۔ یہ میری نئی آواز ہے۔');
+    await _applyTtsVoice(_tts, preset: _voiceName, pitch: _pitch, rate: _rate);
+    await _tts.stop();
+    await _tts.speak('السلام علیکم علی، میں آپ کا دوست ہوں');
   }
 
   @override
