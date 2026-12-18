@@ -15,11 +15,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 void main() => runApp(const DostApp());
 
-const _bg = Color(0xFF07130E);
-const _green = Color(0xFF0B3D2E);
-const _green2 = Color(0xFF17A673);
+const _bg = Color(0xFF050B1E);
+const _green = Color(0xFF0A1633);
+const _green2 = Color(0xFF3B82F6);
 const _gold = Color(0xFFF2C14E);
-const _card = Color(0xFF10241B);
+const _card = Color(0xFF101B38);
+const _purple = Color(0xFF8B5CF6);
 
 class DostApp extends StatelessWidget {
   const DostApp({super.key});
@@ -36,8 +37,7 @@ class DostApp extends StatelessWidget {
             seedColor: _green2, brightness: Brightness.dark),
         scaffoldBackgroundColor: _bg,
       ),
-      home: const Directionality(
-          textDirection: TextDirection.rtl, child: HomePage()),
+      home: const SplashPage(),
     );
   }
 }
@@ -46,6 +46,490 @@ class Msg {
   final String text;
   final bool mine;
   Msg(this.text, this.mine);
+}
+
+/// Splash — gehra neela, gol chamakta daira, loading bar.
+class SplashPage extends StatefulWidget {
+  const SplashPage({super.key});
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 2200))
+      ..forward();
+    _go();
+  }
+
+  Future<void> _go() async {
+    final prefs = await SharedPreferences.getInstance();
+    final onboarded = prefs.getBool('onboarded') ?? false;
+    await Future.delayed(const Duration(milliseconds: 2300));
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => onboarded
+            ? const Directionality(
+                textDirection: TextDirection.rtl, child: HomePage())
+            : const PermissionsPage(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bg,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedBuilder(
+              animation: _anim,
+              builder: (_, child) => Transform.scale(
+                  scale: 0.9 + _anim.value * 0.15, child: child),
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_green2, _purple],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                        color: _purple.withOpacity(0.65),
+                        blurRadius: 45,
+                        spreadRadius: 6),
+                  ],
+                ),
+                child: const Icon(Icons.mic, size: 72, color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 34),
+            const Text('Dost',
+                style: TextStyle(
+                    fontSize: 56,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 1.5)),
+            const SizedBox(height: 6),
+            const Text('Your AI Assistant',
+                style: TextStyle(fontSize: 18, color: Colors.white70)),
+            const SizedBox(height: 44),
+            SizedBox(
+              width: 220,
+              child: AnimatedBuilder(
+                animation: _anim,
+                builder: (_, __) => ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: _anim.value,
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(_purple),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _onboardScaffold({
+  required String step,
+  required String title,
+  required String subtitle,
+  required List<Widget> children,
+  required VoidCallback onDecline,
+  required VoidCallback onAccept,
+  String acceptLabel = 'Accept',
+}) {
+  return Scaffold(
+    backgroundColor: _bg,
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 26, 22, 10),
+              children: [
+                Row(children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      gradient:
+                          const LinearGradient(colors: [_green2, _purple]),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(step,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13)),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+                const SizedBox(height: 8),
+                Text(subtitle,
+                    style: const TextStyle(
+                        fontSize: 16, color: Colors.white70, height: 1.5)),
+                const SizedBox(height: 22),
+                ...children,
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
+            child: Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onDecline,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    side: const BorderSide(color: Colors.white30),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Text('Decline', style: TextStyle(fontSize: 16)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: onAccept,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _purple,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child:
+                      Text(acceptLabel, style: const TextStyle(fontSize: 16)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _infoCard(IconData icon, String title, String body,
+    {bool needed = false}) {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: _card,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white10),
+    ),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [_green2, _purple]),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, color: Colors.white, size: 24),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
+            ),
+            if (needed)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _purple.withOpacity(0.25),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('Zaroori',
+                    style: TextStyle(fontSize: 12, color: Colors.white)),
+              ),
+          ]),
+          const SizedBox(height: 5),
+          Text(body,
+              style: const TextStyle(
+                  fontSize: 14.5, color: Colors.white70, height: 1.5)),
+        ]),
+      ),
+    ]),
+  );
+}
+
+void _declineDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: _card,
+      title: const Text('Theek hai, koi zabardasti nahi'),
+      content: const Text(
+          'Dost aapki marzi ke baghair kuch nahi karega. '
+          'Jab dil kare, app dobara khol kar Accept kar dein — '
+          'sirf microphone aur camera ki ijazat asal mein maangi jayegi, '
+          'woh bhi jab aap khud woh feature istemal karein.'),
+      actions: [
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Samajh gaya')),
+      ],
+    ),
+  );
+}
+
+/// Page 1/2 — Permissions ki maloomat (Roman Urdu).
+class PermissionsPage extends StatelessWidget {
+  const PermissionsPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return _onboardScaffold(
+      step: 'Page 1 / 2',
+      title: 'Permissions Ki Maloomat',
+      subtitle:
+          'Dost ko kaam karne ke liye kuch ijazaton ki zaroorat hoti hai. '
+          'Har ijazat ki wajah neeche saaf likhi hai — sirf jo asal mein '
+          'istemal hoti hai wahi maangi jayegi, baqi sirf maloomat ke liye hain.',
+      onDecline: () => _declineDialog(context),
+      onAccept: () => Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const PrivacyPage())),
+      children: [
+        _infoCard(Icons.mic, 'Microphone',
+            'Aapki awaaz sunna zaroori hai, warna Dost aapki baat samajh hi nahi sakta. Sirf jab aap mic dabate hain tab sunta hai.',
+            needed: true),
+        _infoCard(Icons.photo_camera, 'Camera',
+            'Jab aap khud tasveer dikhayein to Dost dekh kar bata sakta hai ke is mein kya hai.',
+            needed: true),
+        _infoCard(Icons.call, 'Phone Calls / Call Log',
+            'Sirf tab jab aap kahein "call karo" — number aap khud bolte hain. Call log Dost nahi parhta.'),
+        _infoCard(Icons.contacts, 'Contacts',
+            'Abhi istemal nahi hota. Aindah naam bol kar call karne ke liye optional hoga, aapki marzi se.'),
+        _infoCard(Icons.location_on, 'Location',
+            'Abhi istemal nahi hoti. Dost aapki location track nahi karta.'),
+        _infoCard(Icons.notifications, 'Notifications',
+            'Yaad-dahani ke waqt par aapko batane ke liye, sirf agar aap ijazat dein.'),
+        _infoCard(Icons.calendar_month, 'Calendar / Alarms / Reminders',
+            'Aapki yaad-dahaniyan phone mein hi save hoti hain. Calendar Dost nahi parhta.'),
+        _infoCard(Icons.settings, 'System Settings / DND',
+            'Abhi istemal nahi hota. Dost aapki phone settings khud nahi badalta.'),
+      ],
+    );
+  }
+}
+
+/// Page 2/2 — Data aur privacy.
+class PrivacyPage extends StatelessWidget {
+  const PrivacyPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return _onboardScaffold(
+      step: 'Page 2 / 2',
+      title: 'Data Aur Privacy',
+      subtitle: 'Aapka Data Sirf Aapke Phone Mein',
+      onDecline: () => _declineDialog(context),
+      onAccept: () => Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const IdentityPage())),
+      children: [
+        _infoCard(Icons.phone_android, 'Sab kuch phone mein',
+            'Aapke notes, yaad-dahaniyan, settings aur Gemini key — sab sirf aapke phone ki apni memory mein save hote hain.'),
+        _infoCard(Icons.cloud_off, 'Hamara koi server nahi',
+            'Dost ka apna koi server nahi hai. Koi data collect nahi hota, koi tracking ya analytics nahi, kuch kahin upload nahi hota.'),
+        _infoCard(Icons.key, 'Gemini API ki wazahat',
+            'Sirf ek baat saaf rahe: jab aap khud Gemini se sawal poochhein ya tasveer dikhayein, to woh sawal ya tasveer jawab ke liye Google Gemini ko jati hai. '
+            'Agar aap key na lagayein to app mukammal offline chalti hai aur data phone se bahar bilkul nahi jata.'),
+        _infoCard(Icons.lock, 'Key aapki, sirf aapke paas',
+            'Gemini key sirf aapke phone mein rehti hai, app ke code mein kahin nahi likhi. Kisi ko na bhejein.'),
+      ],
+    );
+  }
+}
+
+/// Setup Step 1 — Set up your identity.
+class IdentityPage extends StatefulWidget {
+  const IdentityPage({super.key});
+  @override
+  State<IdentityPage> createState() => _IdentityPageState();
+}
+
+class _IdentityPageState extends State<IdentityPage> {
+  final _user = TextEditingController(text: 'Ali');
+  final _assistant = TextEditingController(text: 'Dost');
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _assistant.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        'user_name', _user.text.trim().isEmpty ? 'Ali' : _user.text.trim());
+    await prefs.setString('assistant_name',
+        _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim());
+    await prefs.setBool('onboarded', true);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const Directionality(
+            textDirection: TextDirection.rtl, child: HomePage()),
+      ),
+    );
+  }
+
+  Widget _field(String label, TextEditingController ctrl, IconData icon) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label,
+          style: const TextStyle(
+              fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: ctrl,
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(fontSize: 17, color: Colors.white),
+        decoration: InputDecoration(
+          prefixIcon: Icon(icon, color: _purple),
+          filled: true,
+          fillColor: _card,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Colors.white12),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Colors.white12),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: _purple, width: 2),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user.text.trim().isEmpty ? 'Ali' : _user.text.trim();
+    final assistant =
+        _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim();
+    return Scaffold(
+      backgroundColor: _bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+          children: [
+            Row(children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [_green2, _purple]),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('Setup · Step 1',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
+              ),
+            ]),
+            const SizedBox(height: 18),
+            const Text('Set up your identity',
+                style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white)),
+            const SizedBox(height: 8),
+            const Text(
+                'Apna naam aur apne assistant ka naam rakhein. '
+                'Yeh naam sirf aapke phone mein save honge.',
+                style:
+                    TextStyle(fontSize: 16, color: Colors.white70, height: 1.5)),
+            const SizedBox(height: 26),
+            _field('Your Name', _user, Icons.person),
+            const SizedBox(height: 20),
+            _field('Assistant Name', _assistant, Icons.smart_toy),
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  _green2.withOpacity(0.35),
+                  _purple.withOpacity(0.35),
+                ]),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(children: [
+                const Icon(Icons.waving_hand, color: _gold, size: 34),
+                const SizedBox(height: 10),
+                Text('Good morning, $user · Hey $assistant',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+              ]),
+            ),
+            const SizedBox(height: 30),
+            FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: _purple,
+                padding: const EdgeInsets.symmetric(vertical: 17),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+              ),
+              child: const Text('Save & continue',
+                  style: TextStyle(fontSize: 17)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class HomePage extends StatefulWidget {
@@ -109,8 +593,12 @@ class _HomePageState extends State<HomePage>
       if (mounted) setState(() => _speaking = false);
     });
     if (mounted) setState(() {});
-    _say('السلام علیکم علی! میں آپ کا دوست ہوں۔ مائیک دبا کر کچھ بھی بولیں، '
-        'یا کیمرہ دبا کر تصویر دکھائیں، میں بتاؤں گا اس میں کیا ہے۔');
+    final prefs = await SharedPreferences.getInstance();
+    final userName = prefs.getString('user_name') ?? 'Ali';
+    final assistantName = prefs.getString('assistant_name') ?? 'Dost';
+    _say('السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
+        'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
+        'میں بتاؤں گا اس میں کیا ہے۔');
   }
 
   @override
@@ -295,7 +783,7 @@ class _HomePageState extends State<HomePage>
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B2E21), _bg],
+            colors: [Color(0xFF0A1B45), _bg],
           ),
         ),
         child: Column(
