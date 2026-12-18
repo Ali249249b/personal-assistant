@@ -1,11 +1,14 @@
-// دوست v3.2.1 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.3 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -13,7 +16,85 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-void main() => runApp(const DostApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _configureBackgroundService();
+  runApp(const DostApp());
+}
+
+Future<void> _configureBackgroundService() async {
+  final prefs = await SharedPreferences.getInstance();
+  final enabled = prefs.getBool('bg_service') ?? false;
+  final service = FlutterBackgroundService();
+  await service.configure(
+    androidConfiguration: AndroidConfiguration(
+      onStart: _onBackgroundStart,
+      autoStart: enabled,
+      isForegroundMode: true,
+      notificationChannelId: 'dost_background',
+      initialNotificationTitle: 'دوست',
+      initialNotificationContent: 'دوست سن رہا ہے',
+      foregroundServiceNotificationId: 249,
+      foregroundServiceTypes: [AndroidForegroundType.microphone],
+    ),
+    iosConfiguration: IosConfiguration(autoStart: false),
+  );
+}
+
+@pragma('vm:entry-point')
+void _onBackgroundStart(ServiceInstance service) async {
+  if (service is AndroidServiceInstance) {
+    service.setAsForegroundService();
+    service.setForegroundNotificationInfo(
+        title: 'دوست', content: 'دوست سن رہا ہے');
+  }
+  service.on('stop').listen((_) => service.stopSelf());
+  // نوٹیفکیشن تازہ رکھیں تاکہ سروس چلتی رہے۔
+  Timer.periodic(const Duration(minutes: 1), (_) {
+    if (service is AndroidServiceInstance) {
+      service.setForegroundNotificationInfo(
+          title: 'دوست', content: 'دوست سن رہا ہے');
+    }
+  });
+}
+
+/// آن لائن خوبصورت اردو آواز (مفت، بغیر key)۔
+/// صرف جواب کا متن آواز بننے کے لیے Google کو جاتا ہے۔
+Future<bool> _speakOnline(String text, AudioPlayer player) async {
+  try {
+    final clean = text.replaceAll(RegExp(r'[#*_`]'), ' ').trim();
+    if (clean.isEmpty) return false;
+    // لمبا متن چھوٹے حصوں میں بانٹیں۔
+    final parts = <String>[];
+    var rest = clean;
+    while (rest.length > 180) {
+      var cut = rest.lastIndexOf('۔', 180);
+      if (cut < 60) cut = rest.lastIndexOf(' ', 180);
+      if (cut < 60) cut = 180;
+      parts.add(rest.substring(0, cut + 1).trim());
+      rest = rest.substring(cut + 1).trim();
+    }
+    if (rest.isNotEmpty) parts.add(rest);
+    for (final part in parts) {
+      final uri = Uri.https('translate.google.com', '/translate_tts', {
+        'ie': 'UTF-8',
+        'client': 'tw-ob',
+        'q': part,
+        'tl': 'ur',
+      });
+      final res = await http
+          .get(uri, headers: {'User-Agent': 'Mozilla/5.0'})
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200 || res.bodyBytes.length < 1000) return false;
+      final done = player.onPlayerComplete.first;
+      await player.play(BytesSource(res.bodyBytes));
+      await done.timeout(const Duration(seconds: 60));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 const _bg = Color(0xFF050B1E);
 const _green = Color(0xFF0A1633);
@@ -184,7 +265,7 @@ class _SplashPageState extends State<SplashPage>
                     color: Colors.white,
                     letterSpacing: 1.5)),
             const SizedBox(height: 6),
-            const Text('Your AI Assistant · v3.2.1',
+            const Text('Your AI Assistant · v3.3',
                 style: TextStyle(fontSize: 18, color: Colors.white70)),
             const SizedBox(height: 44),
             SizedBox(
@@ -596,6 +677,7 @@ class _HomePageState extends State<HomePage>
   final _stt = SpeechToText();
   final _tts = FlutterTts();
   final _picker = ImagePicker();
+  final _player = AudioPlayer();
   final _msgs = <Msg>[];
   final _history = <Map<String, String>>[]; // Gemini گفتگو کی یاد
   final _scroll = ScrollController();
@@ -668,8 +750,17 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _say(String text) async {
     _add(text, false);
-    await _applyVoice();
     await _tts.stop();
+    await _player.stop();
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('online_voice') ?? true) {
+      if (mounted) setState(() => _speaking = true);
+      final ok = await _speakOnline(text, _player);
+      if (mounted) setState(() => _speaking = false);
+      if (ok) return;
+      // انٹرنیٹ نہ ہو تو فون والی آواز پر واپس آ جائیں۔
+    }
+    await _applyVoice();
     await _tts.speak(text);
   }
 
@@ -693,6 +784,7 @@ class _HomePageState extends State<HomePage>
       }
     }
     await _tts.stop();
+    await _player.stop();
     setState(() {
       _listening = true;
       _partial = '';
@@ -1100,6 +1192,9 @@ class _SettingsPageState extends State<SettingsPage> {
   double _pitch = 1.2;
   double _rate = 0.45;
   String _voiceName = 'نرم آواز';
+  bool _onlineVoice = true;
+  bool _bgService = false;
+  final _player = AudioPlayer();
 
   static const _voices = _voicePresets;
 
@@ -1109,6 +1204,8 @@ class _SettingsPageState extends State<SettingsPage> {
     _applyTtsVoice(_tts).then((_) => SharedPreferences.getInstance()).then((p) {
       setState(() {
         _ctrl.text = p.getString('gemini_key') ?? '';
+        _onlineVoice = p.getBool('online_voice') ?? true;
+        _bgService = p.getBool('bg_service') ?? false;
         _pitch = p.getDouble('voice_pitch') ?? 1.2;
         _rate = p.getDouble('voice_rate') ?? 0.45;
         _voiceName = _voices.containsKey(p.getString('voice_name'))
@@ -1126,9 +1223,30 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _testVoice() async {
-    await _applyTtsVoice(_tts, preset: _voiceName, pitch: _pitch, rate: _rate);
     await _tts.stop();
+    await _player.stop();
+    if (_onlineVoice &&
+        await _speakOnline('السلام علیکم علی، میں آپ کا دوست ہوں', _player)) {
+      return;
+    }
+    await _applyTtsVoice(_tts, preset: _voiceName, pitch: _pitch, rate: _rate);
     await _tts.speak('السلام علیکم علی، میں آپ کا دوست ہوں');
+  }
+
+  Future<void> _setBackground(bool on) async {
+    final p = await SharedPreferences.getInstance();
+    if (on) {
+      // اجازتیں صاف مانگیں، زبردستی نہیں۔
+      await Permission.notification.request();
+      await Permission.microphone.request();
+      await p.setBool('bg_service', true);
+      await _configureBackgroundService();
+      await FlutterBackgroundService().startService();
+    } else {
+      await p.setBool('bg_service', false);
+      FlutterBackgroundService().invoke('stop');
+    }
+    if (mounted) setState(() => _bgService = on);
   }
 
   @override
@@ -1221,6 +1339,37 @@ class _SettingsPageState extends State<SettingsPage> {
             onPressed: _testVoice,
             icon: const Icon(Icons.volume_up, color: _gold),
             label: const Text('آواز آزمائیں', style: TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(height: 18),
+          SwitchListTile(
+            title: const Text('🌐 Online Khoobsurat Aawaz',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            subtitle: const Text(
+                'آن ہو تو جواب خوبصورت آن لائن آواز میں سنائی دے گا۔ '
+                'صرف جواب کا متن آواز بننے کے لیے باہر جاتا ہے؛ '
+                'آپ کے نوٹس اور ڈیٹا فون میں ہی رہتے ہیں۔ '
+                'انٹرنیٹ نہ ہو تو فون والی آواز خود چل جائے گی۔',
+                style: TextStyle(height: 1.8)),
+            value: _onlineVoice,
+            activeColor: _gold,
+            onChanged: (v) async {
+              setState(() => _onlineVoice = v);
+              final p = await SharedPreferences.getInstance();
+              await p.setBool('online_voice', v);
+              await _testVoice();
+            },
+          ),
+          SwitchListTile(
+            title: const Text('🔋 Background mein chalao',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            subtitle: const Text(
+                'آن ہو تو ایپ بند یا چھوٹی کرنے پر بھی دوست چلتا رہے گا '
+                'اور نوٹیفکیشن میں ”دوست سن رہا ہے“ نظر آئے گا۔ '
+                'اس سے بیٹری کچھ زیادہ لگے گی۔',
+                style: TextStyle(height: 1.8)),
+            value: _bgService,
+            activeColor: _gold,
+            onChanged: _setBackground,
           ),
           const SizedBox(height: 30),
           const Text('🔒 آپ کا ڈیٹا، صرف آپ کے فون میں',

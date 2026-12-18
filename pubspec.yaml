@@ -1,7 +1,7 @@
 name: personal_assistant
 description: Dost - Ali ka awaz wala madadgar (bilkul muft)
 publish_to: 'none'
-version: 3.2.1+7
+version: 3.3.0+8
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -15,6 +15,9 @@ dependencies:
   shared_preferences: ^2.5.3
   url_launcher: ^6.3.1
   image_picker: ^1.1.2
+  audioplayers: ^6.1.0
+  flutter_background_service: ^5.1.0
+  permission_handler: ^11.3.1
 
 dev_dependencies:
   flutter_test:
