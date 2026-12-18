@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-import 'main.dart' show serverUrl;
+import 'main.dart' show serverUrl, AppColors;
 
 // ================= مشترک مددگار فنکشنز =================
 
@@ -327,7 +327,7 @@ class _TextToolPageState extends State<TextToolPage> {
             decoration: InputDecoration(
               hintText: widget.urdu ? tool.hintUr : tool.hintEn,
               filled: true,
-              fillColor: const Color(0xFF251F45),
+              fillColor: AppColors.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
@@ -354,7 +354,7 @@ class _TextToolPageState extends State<TextToolPage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF251F45),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -376,7 +376,7 @@ class _TextToolPageState extends State<TextToolPage> {
                       },
                       icon: const Icon(
                         Icons.copy,
-                        color: Color(0xFFC4B5FD),
+                        color: AppColors.accentSoft,
                       ),
                     ),
                   ),
@@ -514,7 +514,7 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
             decoration: InputDecoration(
               hintText: widget.urdu ? 'کچھ تلاش کریں...' : 'Search for...',
               filled: true,
-              fillColor: const Color(0xFF251F45),
+              fillColor: AppColors.surface,
               suffixIcon: IconButton(
                 onPressed: loading ? null : search,
                 icon: const Icon(Icons.search),
@@ -537,7 +537,7 @@ class _WikiSearchPageState extends State<WikiSearchPage> {
             Text(widget.urdu ? 'کوئی نتیجہ نہیں ملا۔' : 'No results found.'),
           for (var i = 0; i < results.length; i++)
             Card(
-              color: const Color(0xFF251F45),
+              color: AppColors.surface,
               child: ExpansionTile(
                 initiallyExpanded: i == 0,
                 title: Text(
@@ -833,7 +833,7 @@ class _NewsPageState extends State<NewsPage> {
               Directionality(
                 textDirection: TextDirection.rtl, // خبریں اردو میں ہیں
                 child: Card(
-                  color: const Color(0xFF251F45),
+                  color: AppColors.surface,
                   child: ExpansionTile(
                     key: ValueKey(item.link),
                     title: Text(
@@ -869,7 +869,7 @@ class _NewsPageState extends State<NewsPage> {
                 child: Text(
                   'ماخذ: ایکسپریس نیوز',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFB7AFD9)),
+                  style: TextStyle(color: AppColors.textMuted),
                 ),
               ),
           ],
@@ -889,9 +889,9 @@ List<Widget> extraToolCards(BuildContext context, bool urdu) {
     Widget Function() page,
   ) {
     return Card(
-      color: const Color(0xFF251F45),
+      color: AppColors.surface,
       child: ListTile(
-        leading: Icon(icon, color: const Color(0xFFC4B5FD)),
+        leading: Icon(icon, color: AppColors.accentSoft),
         title: Text(title),
         subtitle: Text(sub),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),

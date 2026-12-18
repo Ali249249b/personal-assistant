@@ -79,12 +79,26 @@ class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
   }
 }
 
+/// پوری ایپ کے رنگ ایک جگہ
+class AppColors {
+  static const Color bg = Color(0xFF17132B);
+  static const Color surface = Color(0xFF251F45);
+  static const Color navBar = Color(0xFF201A3D);
+  static const Color outline = Color(0xFF4C4380);
+  static const Color accent = Color(0xFFA78BFA);
+  static const Color accentSoft = Color(0xFFC4B5FD);
+  static const Color accentDeep = Color(0xFF5B45B0);
+  static const Color userBubble = Color(0xFF3B3169);
+  static const Color textMain = Color(0xFFF5F3FF);
+  static const Color textMuted = Color(0xFFB7AFD9);
+}
+
 /// پوری ایپ کا ایک ہی انداز
 ThemeData appTheme() {
-  const background = Color(0xFF17132B);
-  const surface = Color(0xFF251F45);
-  const outline = Color(0xFF4C4380);
-  const accent = Color(0xFFA78BFA);
+  const background = AppColors.bg;
+  const surface = AppColors.surface;
+  const outline = AppColors.outline;
+  const accent = AppColors.accent;
   final rounded =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
 
@@ -110,7 +124,7 @@ ThemeData appTheme() {
       shape: rounded,
     ),
     navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Color(0xFF201A3D),
+      backgroundColor: AppColors.navBar,
       indicatorColor: outline,
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -268,7 +282,7 @@ class HomePage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
             child: Column(
               children: [
-                Icon(icon, size: 30, color: const Color(0xFFC4B5FD)),
+                Icon(icon, size: 30, color: AppColors.accentSoft),
                 const SizedBox(height: 8),
                 Text(
                   label,
@@ -297,7 +311,7 @@ class HomePage extends StatelessWidget {
         Text(
           t('Tap the mic and say it', 'مائیک دبائیں اور اپنی بات کہیں'),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 15, color: Color(0xFFB7AFD9)),
+          style: const TextStyle(fontSize: 15, color: AppColors.textMuted),
         ),
         const SizedBox(height: 22),
         Center(
@@ -311,8 +325,8 @@ class HomePage extends StatelessWidget {
           child: OutlinedButton(
             onPressed: onType,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFF5F3FF),
-              side: const BorderSide(color: Color(0xFF4C4380)),
+              foregroundColor: AppColors.textMain,
+              side: const BorderSide(color: AppColors.outline),
               minimumSize: const Size(140, 48),
             ),
             child: Text(
@@ -406,7 +420,7 @@ class _MicWithWavesState extends State<MicWithWaves>
             button: true,
             label: widget.label,
             child: Material(
-              color: const Color(0xFFA78BFA),
+              color: AppColors.accent,
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
@@ -414,7 +428,7 @@ class _MicWithWavesState extends State<MicWithWaves>
                 child: const SizedBox(
                   width: 150,
                   height: 150,
-                  child: Icon(Icons.mic_none, size: 68, color: Color(0xFF17132B)),
+                  child: Icon(Icons.mic_none, size: 68, color: AppColors.bg),
                 ),
               ),
             ),
@@ -698,7 +712,7 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
           const Icon(
             Icons.auto_awesome,
             size: 55,
-            color: Color(0xFFC4B5FD),
+            color: AppColors.accentSoft,
           ),
           const SizedBox(height: 12),
           Text(
@@ -718,9 +732,9 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
             height: 230,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: const Color(0xFF251F45),
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFF4C4380)),
+              border: Border.all(color: AppColors.outline),
             ),
             child: selectedImage == null
                 ? Center(
@@ -777,7 +791,7 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
             decoration: InputDecoration(
               hintText: promptHint,
               filled: true,
-              fillColor: const Color(0xFF251F45),
+              fillColor: AppColors.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
@@ -808,7 +822,7 @@ class _ImageStudioPageState extends State<ImageStudioPage> {
           // نئی تصویر بنائیں
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF5B45B0),
+              backgroundColor: AppColors.accentDeep,
             ),
             onPressed: generating || analyzing ? null : generateImage,
             icon: generating
@@ -1319,7 +1333,7 @@ class _ChatPageState extends State<ChatPage> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            const Icon(Icons.auto_awesome, size: 48, color: Color(0xFFC4B5FD)),
+            const Icon(Icons.auto_awesome, size: 48, color: AppColors.accentSoft),
             const SizedBox(height: 14),
             Text(
               widget.urdu ? 'میں کیا مدد کروں؟' : 'How can I help?',
@@ -1363,7 +1377,7 @@ class _ChatPageState extends State<ChatPage> {
                 tooltip: widget.urdu ? 'آواز' : 'Voice',
                 icon: Icon(
                   voiceGender == 'male' ? Icons.man : Icons.woman,
-                  color: const Color(0xFFC4B5FD),
+                  color: AppColors.accentSoft,
                 ),
                 onSelected: setVoiceGender,
                 itemBuilder: (context) => [
@@ -1383,7 +1397,7 @@ class _ChatPageState extends State<ChatPage> {
                 onPressed: loading || restoring ? null : newChat,
                 icon: const Icon(
                   Icons.add_comment_outlined,
-                  color: Color(0xFFC4B5FD),
+                  color: AppColors.accentSoft,
                 ),
               ),
             ],
@@ -1416,9 +1430,17 @@ class _ChatPageState extends State<ChatPage> {
                             constraints: const BoxConstraints(maxWidth: 300),
                             decoration: BoxDecoration(
                               color: isUser
-                                  ? const Color(0xFF3B3169)
-                                  : const Color(0xFF251F45),
-                              borderRadius: BorderRadius.circular(16),
+                                  ? AppColors.userBubble
+                                  : AppColors.surface,
+                              border: isUser
+                                  ? null
+                                  : Border.all(color: AppColors.outline),
+                              borderRadius: BorderRadiusDirectional.only(
+                                topStart: const Radius.circular(18),
+                                topEnd: const Radius.circular(18),
+                                bottomStart: Radius.circular(isUser ? 18 : 4),
+                                bottomEnd: Radius.circular(isUser ? 4 : 18),
+                              ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1436,7 +1458,7 @@ class _ChatPageState extends State<ChatPage> {
                                             messages[i]['text'] as String),
                                         icon: const Icon(
                                           Icons.copy,
-                                          color: Color(0xFFC4B5FD),
+                                          color: AppColors.accentSoft,
                                         ),
                                       ),
                                       IconButton(
@@ -1445,7 +1467,7 @@ class _ChatPageState extends State<ChatPage> {
                                           speakingIndex == i
                                               ? Icons.stop_circle_outlined
                                               : Icons.volume_up_outlined,
-                                          color: const Color(0xFFC4B5FD),
+                                          color: AppColors.accentSoft,
                                         ),
                                       ),
                                     ],
@@ -1474,7 +1496,7 @@ class _ChatPageState extends State<ChatPage> {
                               ? 'اپنا سوال لکھیں...'
                               : 'Ask your question...'),
                       filled: true,
-                      fillColor: const Color(0xFF251F45),
+                      fillColor: AppColors.surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(28),
                         borderSide: BorderSide.none,
@@ -1525,11 +1547,11 @@ class ToolsPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Card(
-          color: const Color(0xFF251F45),
+          color: AppColors.surface,
           child: ListTile(
             leading: const Icon(
               Icons.image,
-              color: Color(0xFFC4B5FD),
+              color: AppColors.accentSoft,
             ),
             title: Text(urdu ? 'امیج اسٹوڈیو' : 'Image Studio'),
             subtitle: Text(
@@ -1557,79 +1579,149 @@ class SettingsPage extends StatelessWidget {
     required this.onLanguage,
   });
 
+  Widget sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textMuted,
+        ),
+      ),
+    );
+  }
+
+  Widget contactRow(IconData icon, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.accentSoft),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SelectableText(
+                value,
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          urdu ? 'سیٹنگز' : 'Settings',
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 14),
         Card(
-          color: const Color(0xFF251F45),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.accentDeep,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome,
+                    size: 30,
+                    color: AppColors.textMain,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        urdu ? 'ذاتی معاون' : 'Personal Assistant',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        urdu
+                            ? 'اردو اور انگریزی میں آپ کا AI ساتھی'
+                            : 'Your AI companion in Urdu and English',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        sectionTitle(urdu ? 'عمومی' : 'GENERAL'),
+        Card(
           child: ListTile(
-            leading: const Icon(Icons.language, color: Color(0xFFC4B5FD)),
-            title: Text(urdu ? 'زبان تبدیل کریں' : 'Change language'),
-            subtitle: const Text('Urdu / English'),
+            leading: const Icon(Icons.language, color: AppColors.accentSoft),
+            title: Text(urdu ? 'زبان' : 'Language'),
+            subtitle: Text(urdu ? 'اردو' : 'English'),
             trailing: const Icon(Icons.swap_horiz),
             onTap: onLanguage,
           ),
         ),
+        sectionTitle(urdu ? 'ایپ کے بارے میں' : 'ABOUT'),
         Card(
-          color: const Color(0xFF251F45),
-          child: ListTile(
-            leading: const Icon(Icons.info_outline, color: Color(0xFFC4B5FD)),
-            title: Text(urdu ? 'ایپ کے بارے میں' : 'About'),
-            subtitle: const Text('Personal Assistant'),
-            onTap: () => showAboutDialog(
-              context: context,
-              applicationName: 'Personal Assistant',
-              applicationVersion: '1.0.0',
-              applicationIcon: const Icon(
-                Icons.auto_awesome,
-                color: Color(0xFFC4B5FD),
-                size: 40,
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   urdu
-                      ? 'اردو اور انگریزی میں آپ کا ذاتی AI اسسٹنٹ۔\n\n'
-                          '• چیٹ اور آواز سے سوال و جواب\n'
+                      ? '• چیٹ اور آواز سے سوال و جواب\n'
                           '• امیج اسٹوڈیو\n'
                           '• مترجم، خلاصہ اور تحریر میں مدد\n'
                           '• روزمرہ منصوبہ اور حوصلہ افزا بات\n'
-                          '• ویکیپیڈیا سرچ\n\n'
-                          'رازداری: آپ کے پیغام اور تصویریں جواب بنانے کے لیے '
-                          'Google Gemini کو، اور تصویر کی تفصیل Pollinations کو '
-                          'بھیجی جا سکتی ہے۔ یہ سروسز انہیں محفوظ یا استعمال کر '
-                          'سکتی ہیں، اس لیے حساس معلومات نہ لکھیں۔'
-                      : 'Your personal AI assistant in Urdu and English.\n\n'
-                          '• Chat and voice Q&A\n'
+                          '• آج کی خبریں اور ویکیپیڈیا سرچ'
+                      : '• Chat and voice Q&A\n'
                           '• Image Studio\n'
                           '• Translator, summarizer and writing helper\n'
                           '• Daily plan and daily motivation\n'
-                          '• Wikipedia search\n\n'
-                          'Privacy: your messages and images may be sent to '
-                          'Google Gemini, and image descriptions to Pollinations. '
-                          'These services may store or use them, so do not '
-                          'enter sensitive information.',
+                          '• Today\'s news and Wikipedia search',
+                  style: const TextStyle(height: 1.7),
                 ),
-                const Divider(height: 28),
+                const Divider(height: 30),
                 Text(
-                  urdu ? 'بنانے والے: عبدالرحمٰن' : 'Developer: Abdul Rehman',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const SelectableText(
-                  'Ali6066767@gmail.com',
-                  textDirection: TextDirection.ltr,
+                  urdu ? 'بنانے والے' : 'Developer',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                const SelectableText(
-                  '+92 300 6369224',
-                  textDirection: TextDirection.ltr,
+                Text(
+                  urdu ? 'عبدالرحمٰن' : 'Abdul Rehman',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                contactRow(Icons.email_outlined, 'Ali6066767@gmail.com'),
+                contactRow(Icons.phone_outlined, '+92 300 6369224'),
+                const SizedBox(height: 14),
+                Text(
+                  urdu ? 'ورژن 1.0.0' : 'Version 1.0.0',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ],
             ),
