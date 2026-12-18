@@ -8,7 +8,6 @@ import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -1237,8 +1236,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final p = await SharedPreferences.getInstance();
     if (on) {
       // اجازتیں صاف مانگیں، زبردستی نہیں۔
-      await Permission.notification.request();
-      await Permission.microphone.request();
+      // مائیک کی اجازت ایپ پہلے ہی مانگتی ہے؛ نوٹیفکیشن سروس خود دکھائے گی۔
       await p.setBool('bg_service', true);
       await _configureBackgroundService();
       await FlutterBackgroundService().startService();
