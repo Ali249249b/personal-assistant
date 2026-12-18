@@ -1,4 +1,4 @@
-// دوست v3 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.2 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
@@ -70,7 +70,7 @@ class _SplashPageState extends State<SplashPage>
 
   Future<void> _go() async {
     final prefs = await SharedPreferences.getInstance();
-    final onboarded = prefs.getBool('onboarded') ?? false;
+    final onboarded = prefs.getBool('onboarded_v32') ?? false;
     await Future.delayed(const Duration(milliseconds: 2300));
     if (!mounted) return;
     Navigator.pushReplacement(
@@ -130,7 +130,7 @@ class _SplashPageState extends State<SplashPage>
                     color: Colors.white,
                     letterSpacing: 1.5)),
             const SizedBox(height: 6),
-            const Text('Your AI Assistant',
+            const Text('Your AI Assistant · v3.2',
                 style: TextStyle(fontSize: 18, color: Colors.white70)),
             const SizedBox(height: 44),
             SizedBox(
@@ -407,7 +407,7 @@ class _IdentityPageState extends State<IdentityPage> {
         'user_name', _user.text.trim().isEmpty ? 'Ali' : _user.text.trim());
     await prefs.setString('assistant_name',
         _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim());
-    await prefs.setBool('onboarded', true);
+    await prefs.setBool('onboarded_v32', true);
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -763,7 +763,7 @@ class _HomePageState extends State<HomePage>
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
-        title: const Text('دوست — علی کا مددگار',
+        title: const Text('Dost — Your AI Assistant',
             style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
@@ -865,7 +865,7 @@ class _HomePageState extends State<HomePage>
                     gradient: LinearGradient(
                       colors: _listening
                           ? [Colors.red.shade400, Colors.red.shade700]
-                          : [_green2, _green],
+                          : [_green2, _purple],
                     ),
                     border: Border.all(color: _gold, width: 4),
                     boxShadow: [

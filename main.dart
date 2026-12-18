@@ -1,5 +1,6 @@
-// دوست — علی کا آواز والا مددگار
-// بالکل مفت: آف لائن کمانڈز + چاہیں تو اپنی مفت Gemini API key سے ذہین جواب۔
+// دوست v3.2 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
+// key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -7,16 +8,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 void main() => runApp(const DostApp());
 
-const _green = Color(0xFF0B3D2E);
-const _green2 = Color(0xFF14624A);
+const _bg = Color(0xFF050B1E);
+const _green = Color(0xFF0A1633);
+const _green2 = Color(0xFF3B82F6);
 const _gold = Color(0xFFF2C14E);
-const _cream = Color(0xFFFFF8EC);
+const _card = Color(0xFF101B38);
+const _purple = Color(0xFF8B5CF6);
 
 class DostApp extends StatelessWidget {
   const DostApp({super.key});
@@ -27,12 +31,13 @@ class DostApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
+        brightness: Brightness.dark,
         fontFamily: 'UrduFont',
-        colorScheme: ColorScheme.fromSeed(seedColor: _green2),
-        scaffoldBackgroundColor: _cream,
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: _green2, brightness: Brightness.dark),
+        scaffoldBackgroundColor: _bg,
       ),
-      home: const Directionality(
-          textDirection: TextDirection.rtl, child: HomePage()),
+      home: const SplashPage(),
     );
   }
 }
@@ -41,6 +46,490 @@ class Msg {
   final String text;
   final bool mine;
   Msg(this.text, this.mine);
+}
+
+/// Splash — gehra neela, gol chamakta daira, loading bar.
+class SplashPage extends StatefulWidget {
+  const SplashPage({super.key});
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 2200))
+      ..forward();
+    _go();
+  }
+
+  Future<void> _go() async {
+    final prefs = await SharedPreferences.getInstance();
+    final onboarded = prefs.getBool('onboarded_v32') ?? false;
+    await Future.delayed(const Duration(milliseconds: 2300));
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => onboarded
+            ? const Directionality(
+                textDirection: TextDirection.rtl, child: HomePage())
+            : const PermissionsPage(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _bg,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedBuilder(
+              animation: _anim,
+              builder: (_, child) => Transform.scale(
+                  scale: 0.9 + _anim.value * 0.15, child: child),
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_green2, _purple],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                        color: _purple.withOpacity(0.65),
+                        blurRadius: 45,
+                        spreadRadius: 6),
+                  ],
+                ),
+                child: const Icon(Icons.mic, size: 72, color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 34),
+            const Text('Dost',
+                style: TextStyle(
+                    fontSize: 56,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 1.5)),
+            const SizedBox(height: 6),
+            const Text('Your AI Assistant · v3.2',
+                style: TextStyle(fontSize: 18, color: Colors.white70)),
+            const SizedBox(height: 44),
+            SizedBox(
+              width: 220,
+              child: AnimatedBuilder(
+                animation: _anim,
+                builder: (_, __) => ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: _anim.value,
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(_purple),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _onboardScaffold({
+  required String step,
+  required String title,
+  required String subtitle,
+  required List<Widget> children,
+  required VoidCallback onDecline,
+  required VoidCallback onAccept,
+  String acceptLabel = 'Accept',
+}) {
+  return Scaffold(
+    backgroundColor: _bg,
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 26, 22, 10),
+              children: [
+                Row(children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      gradient:
+                          const LinearGradient(colors: [_green2, _purple]),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(step,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13)),
+                  ),
+                ]),
+                const SizedBox(height: 18),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+                const SizedBox(height: 8),
+                Text(subtitle,
+                    style: const TextStyle(
+                        fontSize: 16, color: Colors.white70, height: 1.5)),
+                const SizedBox(height: 22),
+                ...children,
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
+            child: Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onDecline,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    side: const BorderSide(color: Colors.white30),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Text('Decline', style: TextStyle(fontSize: 16)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: onAccept,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _purple,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child:
+                      Text(acceptLabel, style: const TextStyle(fontSize: 16)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _infoCard(IconData icon, String title, String body,
+    {bool needed = false}) {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: _card,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white10),
+    ),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [_green2, _purple]),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, color: Colors.white, size: 24),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
+            ),
+            if (needed)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _purple.withOpacity(0.25),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('Zaroori',
+                    style: TextStyle(fontSize: 12, color: Colors.white)),
+              ),
+          ]),
+          const SizedBox(height: 5),
+          Text(body,
+              style: const TextStyle(
+                  fontSize: 14.5, color: Colors.white70, height: 1.5)),
+        ]),
+      ),
+    ]),
+  );
+}
+
+void _declineDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: _card,
+      title: const Text('Theek hai, koi zabardasti nahi'),
+      content: const Text(
+          'Dost aapki marzi ke baghair kuch nahi karega. '
+          'Jab dil kare, app dobara khol kar Accept kar dein — '
+          'sirf microphone aur camera ki ijazat asal mein maangi jayegi, '
+          'woh bhi jab aap khud woh feature istemal karein.'),
+      actions: [
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Samajh gaya')),
+      ],
+    ),
+  );
+}
+
+/// Page 1/2 — Permissions ki maloomat (Roman Urdu).
+class PermissionsPage extends StatelessWidget {
+  const PermissionsPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return _onboardScaffold(
+      step: 'Page 1 / 2',
+      title: 'Permissions Ki Maloomat',
+      subtitle:
+          'Dost ko kaam karne ke liye kuch ijazaton ki zaroorat hoti hai. '
+          'Har ijazat ki wajah neeche saaf likhi hai — sirf jo asal mein '
+          'istemal hoti hai wahi maangi jayegi, baqi sirf maloomat ke liye hain.',
+      onDecline: () => _declineDialog(context),
+      onAccept: () => Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const PrivacyPage())),
+      children: [
+        _infoCard(Icons.mic, 'Microphone',
+            'Aapki awaaz sunna zaroori hai, warna Dost aapki baat samajh hi nahi sakta. Sirf jab aap mic dabate hain tab sunta hai.',
+            needed: true),
+        _infoCard(Icons.photo_camera, 'Camera',
+            'Jab aap khud tasveer dikhayein to Dost dekh kar bata sakta hai ke is mein kya hai.',
+            needed: true),
+        _infoCard(Icons.call, 'Phone Calls / Call Log',
+            'Sirf tab jab aap kahein "call karo" — number aap khud bolte hain. Call log Dost nahi parhta.'),
+        _infoCard(Icons.contacts, 'Contacts',
+            'Abhi istemal nahi hota. Aindah naam bol kar call karne ke liye optional hoga, aapki marzi se.'),
+        _infoCard(Icons.location_on, 'Location',
+            'Abhi istemal nahi hoti. Dost aapki location track nahi karta.'),
+        _infoCard(Icons.notifications, 'Notifications',
+            'Yaad-dahani ke waqt par aapko batane ke liye, sirf agar aap ijazat dein.'),
+        _infoCard(Icons.calendar_month, 'Calendar / Alarms / Reminders',
+            'Aapki yaad-dahaniyan phone mein hi save hoti hain. Calendar Dost nahi parhta.'),
+        _infoCard(Icons.settings, 'System Settings / DND',
+            'Abhi istemal nahi hota. Dost aapki phone settings khud nahi badalta.'),
+      ],
+    );
+  }
+}
+
+/// Page 2/2 — Data aur privacy.
+class PrivacyPage extends StatelessWidget {
+  const PrivacyPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return _onboardScaffold(
+      step: 'Page 2 / 2',
+      title: 'Data Aur Privacy',
+      subtitle: 'Aapka Data Sirf Aapke Phone Mein',
+      onDecline: () => _declineDialog(context),
+      onAccept: () => Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const IdentityPage())),
+      children: [
+        _infoCard(Icons.phone_android, 'Sab kuch phone mein',
+            'Aapke notes, yaad-dahaniyan, settings aur Gemini key — sab sirf aapke phone ki apni memory mein save hote hain.'),
+        _infoCard(Icons.cloud_off, 'Hamara koi server nahi',
+            'Dost ka apna koi server nahi hai. Koi data collect nahi hota, koi tracking ya analytics nahi, kuch kahin upload nahi hota.'),
+        _infoCard(Icons.key, 'Gemini API ki wazahat',
+            'Sirf ek baat saaf rahe: jab aap khud Gemini se sawal poochhein ya tasveer dikhayein, to woh sawal ya tasveer jawab ke liye Google Gemini ko jati hai. '
+            'Agar aap key na lagayein to app mukammal offline chalti hai aur data phone se bahar bilkul nahi jata.'),
+        _infoCard(Icons.lock, 'Key aapki, sirf aapke paas',
+            'Gemini key sirf aapke phone mein rehti hai, app ke code mein kahin nahi likhi. Kisi ko na bhejein.'),
+      ],
+    );
+  }
+}
+
+/// Setup Step 1 — Set up your identity.
+class IdentityPage extends StatefulWidget {
+  const IdentityPage({super.key});
+  @override
+  State<IdentityPage> createState() => _IdentityPageState();
+}
+
+class _IdentityPageState extends State<IdentityPage> {
+  final _user = TextEditingController(text: 'Ali');
+  final _assistant = TextEditingController(text: 'Dost');
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _assistant.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        'user_name', _user.text.trim().isEmpty ? 'Ali' : _user.text.trim());
+    await prefs.setString('assistant_name',
+        _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim());
+    await prefs.setBool('onboarded_v32', true);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const Directionality(
+            textDirection: TextDirection.rtl, child: HomePage()),
+      ),
+    );
+  }
+
+  Widget _field(String label, TextEditingController ctrl, IconData icon) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label,
+          style: const TextStyle(
+              fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: ctrl,
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(fontSize: 17, color: Colors.white),
+        decoration: InputDecoration(
+          prefixIcon: Icon(icon, color: _purple),
+          filled: true,
+          fillColor: _card,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Colors.white12),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Colors.white12),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: _purple, width: 2),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user.text.trim().isEmpty ? 'Ali' : _user.text.trim();
+    final assistant =
+        _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim();
+    return Scaffold(
+      backgroundColor: _bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+          children: [
+            Row(children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [_green2, _purple]),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('Setup · Step 1',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
+              ),
+            ]),
+            const SizedBox(height: 18),
+            const Text('Set up your identity',
+                style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white)),
+            const SizedBox(height: 8),
+            const Text(
+                'Apna naam aur apne assistant ka naam rakhein. '
+                'Yeh naam sirf aapke phone mein save honge.',
+                style:
+                    TextStyle(fontSize: 16, color: Colors.white70, height: 1.5)),
+            const SizedBox(height: 26),
+            _field('Your Name', _user, Icons.person),
+            const SizedBox(height: 20),
+            _field('Assistant Name', _assistant, Icons.smart_toy),
+            const SizedBox(height: 28),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  _green2.withOpacity(0.35),
+                  _purple.withOpacity(0.35),
+                ]),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(children: [
+                const Icon(Icons.waving_hand, color: _gold, size: 34),
+                const SizedBox(height: 10),
+                Text('Good morning, $user · Hey $assistant',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+              ]),
+            ),
+            const SizedBox(height: 30),
+            FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: _purple,
+                padding: const EdgeInsets.symmetric(vertical: 17),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+              ),
+              child: const Text('Save & continue',
+                  style: TextStyle(fontSize: 17)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class HomePage extends StatefulWidget {
@@ -53,11 +542,14 @@ class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
   final _stt = SpeechToText();
   final _tts = FlutterTts();
+  final _picker = ImagePicker();
   final _msgs = <Msg>[];
+  final _history = <Map<String, String>>[]; // Gemini گفتگو کی یاد
   final _scroll = ScrollController();
   bool _ready = false;
   bool _listening = false;
   bool _speaking = false;
+  bool _thinking = false;
   String _partial = '';
   String _locale = 'ur_PK';
   late final AnimationController _pulse;
@@ -69,6 +561,13 @@ class _HomePageState extends State<HomePage>
         vsync: this, duration: const Duration(milliseconds: 900))
       ..repeat(reverse: true);
     _init();
+  }
+
+  Future<void> _applyVoice() async {
+    final p = await SharedPreferences.getInstance();
+    await _tts.setLanguage('ur-PK');
+    await _tts.setPitch(p.getDouble('voice_pitch') ?? 0.9);
+    await _tts.setSpeechRate(p.getDouble('voice_rate') ?? 0.48);
   }
 
   Future<void> _init() async {
@@ -86,9 +585,7 @@ class _HomePageState extends State<HomePage>
     if (!locales.any((l) => l.localeId.startsWith('ur'))) {
       _locale = 'en_US';
     }
-    await _tts.setLanguage('ur-PK');
-    await _tts.setSpeechRate(0.48);
-    await _tts.setPitch(0.95);
+    await _applyVoice();
     _tts.setStartHandler(() {
       if (mounted) setState(() => _speaking = true);
     });
@@ -96,8 +593,12 @@ class _HomePageState extends State<HomePage>
       if (mounted) setState(() => _speaking = false);
     });
     if (mounted) setState(() {});
-    _say('السلام علیکم علی! میں آپ کا دوست ہوں۔ '
-        'نیچے مائیک دبا کر بولیں، مثلاً: وقت کیا ہے، لطیفہ سناؤ، یا یوٹیوب کھولو۔');
+    final prefs = await SharedPreferences.getInstance();
+    final userName = prefs.getString('user_name') ?? 'Ali';
+    final assistantName = prefs.getString('assistant_name') ?? 'Dost';
+    _say('السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
+        'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
+        'میں بتاؤں گا اس میں کیا ہے۔');
   }
 
   @override
@@ -120,8 +621,14 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _say(String text) async {
     _add(text, false);
+    await _applyVoice();
     await _tts.stop();
     await _tts.speak(text);
+  }
+
+  Future<String> _key() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getString('gemini_key') ?? '';
   }
 
   Future<void> _toggleListen() async {
@@ -161,28 +668,93 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _handle(String raw) async {
     _add(raw, true);
+    final t = raw.toLowerCase();
+
+    // کیمرہ / تصویر کی آواز کمانڈ
+    if (t.contains('تصویر دیکھو') || t.contains('کیمرہ کھولو') ||
+        t.contains('یہ کیا ہے')) {
+      await _pickImage(ImageSource.camera);
+      return;
+    }
+    // ویب تلاش
+    if (t.contains('تلاش کرو') || t.contains('سرچ کرو')) {
+      final q = raw
+          .replaceAll(RegExp(r'تلاش کرو|سرچ کرو|کہ|کے بارے میں'), '')
+          .trim();
+      final query = q.isEmpty ? raw : q;
+      await launchUrl(
+          Uri.parse(
+              'https://www.google.com/search?q=${Uri.encodeComponent(query)}'),
+          mode: LaunchMode.externalApplication);
+      await _say('جی علی، گوگل پر تلاش کھول دی ہے: $query');
+      return;
+    }
+
     final reply = await Brain.answer(raw);
     if (reply != null) {
       await _say(reply);
       return;
     }
-    // آف لائن کمانڈ نہ ملے تو Gemini (اگر key موجود ہو)
-    final prefs = await SharedPreferences.getInstance();
-    final key = prefs.getString('gemini_key') ?? '';
+    final key = await _key();
     if (key.isNotEmpty) {
+      setState(() => _thinking = true);
       _add('سوچ رہا ہوں…', false);
-      final ans = await Brain.gemini(key, raw);
+      final ans = await Brain.geminiChat(key, raw, _history);
+      setState(() {
+        _thinking = false;
+        _msgs.removeLast();
+      });
       if (ans != null) {
-        setState(() => _msgs.removeLast());
+        _history.add({'role': 'user', 'text': raw});
+        _history.add({'role': 'model', 'text': ans});
+        if (_history.length > 20) {
+          _history.removeRange(0, _history.length - 20);
+        }
         await _say(ans);
         return;
       }
-      setState(() => _msgs.removeLast());
+      await _say('معذرت علی، انٹرنیٹ یا key میں مسئلہ لگ رہا ہے۔ '
+          'انٹرنیٹ چیک کر کے دوبارہ بولیں۔');
+      return;
     }
-    await _say('معذرت علی، یہ بات سمجھ نہیں آئی۔ '
-        'آپ کہہ سکتے ہیں: وقت کیا ہے، آج کی تاریخ، لطیفہ سناؤ، آیت سناؤ، '
-        'حدیث سناؤ، یوٹیوب کھولو، یا یاد رکھو کہ کل بازار جانا ہے۔'
-        '${key.isEmpty ? ' ذہین جوابوں کے لیے اوپر سیٹنگز میں اپنی مفت Gemini key بھی ڈال سکتے ہیں۔' : ''}');
+    await _say('معذرت علی، یہ بات سمجھ نہیں آئی۔ آپ کہہ سکتے ہیں: '
+        'وقت کیا ہے، لطیفہ سناؤ، آیت سناؤ، یوٹیوب کھولو، '
+        'نوٹ لکھو، یاد دہانی لگاؤ، یا تصویر دیکھو۔ '
+        'ہر سوال کے ذہین جواب کے لیے اوپر سیٹنگز میں اپنی مفت Gemini key ڈال دیں۔');
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    final key = await _key();
+    if (key.isEmpty) {
+      await _say('علی، تصویر دیکھنے کے لیے مفت Gemini key چاہیے۔ '
+          'اوپر سیٹنگز میں جا کر key ڈال دیں، پھر میں تصویر دیکھ کر بتاؤں گا۔');
+      return;
+    }
+    final img = await _picker.pickImage(
+        source: source, maxWidth: 1024, imageQuality: 80);
+    if (img == null) return;
+    _add('📷 تصویر بھیجی', true);
+    setState(() => _thinking = true);
+    _add('تصویر دیکھ رہا ہوں…', false);
+    final bytes = await img.readAsBytes();
+    final mime = img.path.toLowerCase().endsWith('.png')
+        ? 'image/png'
+        : 'image/jpeg';
+    final ans = await Brain.geminiVision(key, base64Encode(bytes), mime);
+    setState(() {
+      _thinking = false;
+      _msgs.removeLast();
+    });
+    await _say(ans ??
+        'معذرت علی، تصویر سمجھ نہیں آئی۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔');
+  }
+
+  void _open(Widget page) {
+    Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                Directionality(textDirection: TextDirection.rtl, child: page)));
   }
 
   @override
@@ -191,100 +763,279 @@ class _HomePageState extends State<HomePage>
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
-        title: const Text('دوست — علی کا مددگار',
+        title: const Text('Dost — Your AI Assistant',
             style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
+            icon: const Icon(Icons.note_alt_outlined),
+            tooltip: 'نوٹس اور یاد دہانیاں',
+            onPressed: () => _open(const NotesPage()),
+          ),
+          IconButton(
             icon: const Icon(Icons.settings),
             tooltip: 'سیٹنگز',
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const Directionality(
-                        textDirection: TextDirection.rtl,
-                        child: SettingsPage()))),
+            onPressed: () => _open(const SettingsPage()),
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              controller: _scroll,
-              padding: const EdgeInsets.all(14),
-              itemCount: _msgs.length,
-              itemBuilder: (_, i) {
-                final m = _msgs[i];
-                return Align(
-                  alignment:
-                      m.mine ? Alignment.centerLeft : Alignment.centerRight,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 5),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.82),
-                    decoration: BoxDecoration(
-                      color: m.mine ? _gold : Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black12, blurRadius: 4)
-                      ],
-                    ),
-                    child: Text(m.text,
-                        style: const TextStyle(fontSize: 17, height: 1.7)),
-                  ),
-                );
-              },
-            ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A1B45), _bg],
           ),
-          if (_listening)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                  _partial.isEmpty ? 'سن رہا ہوں… بولیں علی' : _partial,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17, color: _green2)),
-            ),
-          const SizedBox(height: 10),
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, child) {
-              final active = _listening || _speaking;
-              final scale = active ? 1 + _pulse.value * 0.10 : 1.0;
-              return Transform.scale(scale: scale, child: child);
-            },
-            child: GestureDetector(
-              onTap: _toggleListen,
-              child: Container(
-                width: 104,
-                height: 104,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: _listening
-                        ? [Colors.red.shade400, Colors.red.shade700]
-                        : [_green2, _green],
-                  ),
-                  border: Border.all(color: _gold, width: 4),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black26, blurRadius: 12)
-                  ],
-                ),
-                child: Icon(_listening ? Icons.stop : Icons.mic,
-                    size: 52, color: Colors.white),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView.builder(
+                controller: _scroll,
+                padding: const EdgeInsets.all(14),
+                itemCount: _msgs.length,
+                itemBuilder: (_, i) {
+                  final m = _msgs[i];
+                  return Align(
+                    alignment:
+                        m.mine ? Alignment.centerLeft : Alignment.centerRight,
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.82),
+                      decoration: BoxDecoration(
+                        color: m.mine ? _gold : _card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: m.mine
+                            ? null
+                            : Border.all(color: _green2.withOpacity(0.5)),
+                      ),
+                      child: Text(m.text,
+                          style: TextStyle(
+                              fontSize: 17,
+                              height: 1.7,
+                              color: m.mine ? Colors.black : Colors.white)),
+                    ),
+                  );
+                },
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-              _listening
-                  ? 'روکنے کے لیے دوبارہ دبائیں'
-                  : _speaking
-                      ? 'دوست بول رہا ہے…'
-                      : 'مائیک دبا کر بولیں',
-              style: const TextStyle(fontSize: 15, color: Colors.black54)),
-          const SizedBox(height: 18),
+            if (_listening || _thinking)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                    _thinking
+                        ? 'دوست سوچ رہا ہے…'
+                        : (_partial.isEmpty
+                            ? 'سن رہا ہوں… بولیں علی'
+                            : _partial),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 17, color: _gold)),
+              ),
+            const SizedBox(height: 6),
+            // فوری بٹن
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(children: [
+                _chip('😄 لطیفہ', () => _handle('لطیفہ سناؤ')),
+                _chip('📖 آیت', () => _handle('آیت سناؤ')),
+                _chip('🕐 وقت', () => _handle('وقت کیا ہے')),
+                _chip('📷 کیمرہ', () => _pickImage(ImageSource.camera)),
+                _chip('🖼️ گیلری', () => _pickImage(ImageSource.gallery)),
+                _chip('📝 نوٹس', () => _open(const NotesPage())),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, child) {
+                final active = _listening || _speaking || _thinking;
+                final scale = active ? 1 + _pulse.value * 0.12 : 1.0;
+                return Transform.scale(scale: scale, child: child);
+              },
+              child: GestureDetector(
+                onTap: _toggleListen,
+                child: Container(
+                  width: 112,
+                  height: 112,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: _listening
+                          ? [Colors.red.shade400, Colors.red.shade700]
+                          : [_green2, _purple],
+                    ),
+                    border: Border.all(color: _gold, width: 4),
+                    boxShadow: [
+                      BoxShadow(
+                          color: _green2.withOpacity(0.55), blurRadius: 26)
+                    ],
+                  ),
+                  child: Icon(_listening ? Icons.stop : Icons.mic,
+                      size: 56, color: Colors.white),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+                _listening
+                    ? 'روکنے کے لیے دوبارہ دبائیں'
+                    : _speaking
+                        ? 'دوست بول رہا ہے…'
+                        : 'مائیک دبا کر بولیں',
+                style: const TextStyle(fontSize: 15, color: Colors.white70)),
+            const SizedBox(height: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String label, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ActionChip(
+        label: Text(label, style: const TextStyle(fontSize: 15)),
+        backgroundColor: _card,
+        side: const BorderSide(color: _gold),
+        onPressed: onTap,
+      ),
+    );
+  }
+}
+
+/// نوٹس اور یاد دہانیاں — فون میں محفوظ، مفت۔
+class NotesPage extends StatefulWidget {
+  const NotesPage({super.key});
+  @override
+  State<NotesPage> createState() => _NotesPageState();
+}
+
+class _NotesPageState extends State<NotesPage> {
+  List<String> _notes = [];
+  List<String> _reminders = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    setState(() {
+      _notes = p.getStringList('notes') ?? [];
+      _reminders = p.getStringList('reminders') ?? [];
+    });
+  }
+
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('notes', _notes);
+    await p.setStringList('reminders', _reminders);
+  }
+
+  Future<void> _addDialog(bool reminder) async {
+    final ctrl = TextEditingController();
+    TimeOfDay? time;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text(reminder ? 'نئی یاد دہانی' : 'نیا نوٹ'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+                controller: ctrl,
+                decoration: const InputDecoration(
+                    hintText: 'یہاں لکھیں…', border: OutlineInputBorder())),
+            if (reminder)
+              TextButton.icon(
+                icon: const Icon(Icons.access_time),
+                label: Text(time == null
+                    ? 'وقت چنیں (اختیاری)'
+                    : 'وقت: ${time!.format(ctx)}'),
+                onPressed: () async {
+                  final picked = await showTimePicker(
+                      context: ctx, initialTime: TimeOfDay.now());
+                  if (picked != null) setS(() => time = picked);
+                },
+              ),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('نہیں')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('محفوظ کریں')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && ctrl.text.trim().isNotEmpty) {
+      setState(() {
+        if (reminder) {
+          final t = time == null ? '' : ' — ${time!.format(context)}';
+          _reminders.add('${ctrl.text.trim()}$t');
+        } else {
+          _notes.add(ctrl.text.trim());
+        }
+      });
+      await _save();
+    }
+  }
+
+  Widget _section(String title, List<String> items, bool reminder) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(
+            child: Text(title,
+                style: const TextStyle(
+                    fontSize: 19, fontWeight: FontWeight.bold, color: _gold))),
+        IconButton(
+            icon: const Icon(Icons.add_circle, color: _green2, size: 30),
+            onPressed: () => _addDialog(reminder)),
+      ]),
+      if (items.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('ابھی کچھ محفوظ نہیں۔ آواز سے کہیں: نوٹ لکھو… یا یاد دہانی لگاؤ…',
+              style: TextStyle(color: Colors.white60, height: 1.7)),
+        ),
+      ...items.asMap().entries.map((e) => Card(
+            color: _card,
+            child: ListTile(
+              leading: Icon(reminder ? Icons.alarm : Icons.note,
+                  color: _gold),
+              title: Text(e.value,
+                  style: const TextStyle(fontSize: 16, height: 1.6)),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                onPressed: () async {
+                  setState(() => items.removeAt(e.key));
+                  await _save();
+                },
+              ),
+            ),
+          )),
+      const SizedBox(height: 18),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+          backgroundColor: _green,
+          foregroundColor: Colors.white,
+          title: const Text('نوٹس اور یاد دہانیاں')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _section('⏰ یاد دہانیاں', _reminders, true),
+          _section('📝 نوٹس', _notes, false),
         ],
       ),
     );
@@ -299,11 +1050,44 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final _ctrl = TextEditingController();
+  final _tts = FlutterTts();
+  double _pitch = 0.9;
+  double _rate = 0.48;
+  String _voiceName = 'مردانہ';
+
+  static const _voices = <String, List<double>>{
+    'مردانہ': [0.8, 0.48],
+    'زنانہ': [1.25, 0.5],
+    'عام': [1.0, 0.48],
+    'بچہ': [1.5, 0.55],
+    'بزرگ': [0.65, 0.42],
+  };
+
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance()
-        .then((p) => _ctrl.text = p.getString('gemini_key') ?? '');
+    SharedPreferences.getInstance().then((p) {
+      setState(() {
+        _ctrl.text = p.getString('gemini_key') ?? '';
+        _pitch = p.getDouble('voice_pitch') ?? 0.9;
+        _rate = p.getDouble('voice_rate') ?? 0.48;
+        _voiceName = p.getString('voice_name') ?? 'مردانہ';
+      });
+    });
+  }
+
+  Future<void> _saveVoice() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setDouble('voice_pitch', _pitch);
+    await p.setDouble('voice_rate', _rate);
+    await p.setString('voice_name', _voiceName);
+  }
+
+  Future<void> _testVoice() async {
+    await _tts.setLanguage('ur-PK');
+    await _tts.setPitch(_pitch);
+    await _tts.setSpeechRate(_rate);
+    await _tts.speak('السلام علیکم علی! میں آپ کا دوست ہوں۔ یہ میری نئی آواز ہے۔');
   }
 
   @override
@@ -316,19 +1100,25 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          const Text('ذہین جواب (اختیاری، بالکل مفت)',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const Text('🔑 ذہین جواب اور کیمرہ نظر (اختیاری، بالکل مفت)',
+              style: TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
           const SizedBox(height: 8),
           const Text(
-              'بغیر key کے بھی ایپ پوری چلتی ہے۔ اگر آپ چاہتے ہیں کہ دوست ہر سوال کا ذہین جواب دے، تو Google AI Studio (aistudio.google.com) سے مفت Gemini API key بنا کر یہاں ڈال دیں۔ key صرف آپ کے فون میں رہتی ہے۔',
-              style: TextStyle(fontSize: 16, height: 1.8)),
+              'بغیر key کے بھی ایپ پوری چلتی ہے۔ ذہین گفتگو اور تصویر دیکھنے کے لیے مفت Gemini key لگائیں:\n'
+              '1) براؤزر میں aistudio.google.com کھولیں\n'
+              '2) اپنے Google اکاؤنٹ سے لاگ اِن کریں\n'
+              '3) "Get API key" دبائیں، پھر "Create API key"\n'
+              '4) key کاپی کر کے نیچے خانے میں پیسٹ کریں اور محفوظ کریں\n'
+              'key صرف آپ کے فون میں رہتی ہے، کسی کو نہ بھیجیں۔',
+              style: TextStyle(fontSize: 16, height: 1.9)),
           const SizedBox(height: 14),
           TextField(
             controller: _ctrl,
             textDirection: TextDirection.ltr,
+            obscureText: true,
             decoration: const InputDecoration(
-                labelText: 'Gemini API key',
-                border: OutlineInputBorder()),
+                labelText: 'Gemini API key', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           FilledButton(
@@ -338,26 +1128,91 @@ class _SettingsPageState extends State<SettingsPage> {
               await p.setString('gemini_key', _ctrl.text.trim());
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('محفوظ ہو گئی')));
-                Navigator.pop(context);
+                    const SnackBar(content: Text('key محفوظ ہو گئی')));
               }
             },
-            child: const Text('محفوظ کریں', style: TextStyle(fontSize: 17)),
+            child: const Text('key محفوظ کریں', style: TextStyle(fontSize: 17)),
           ),
-          const SizedBox(height: 28),
-          const Text('آواز کی کمانڈز',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 30),
+          const Text('🎙️ دوست کی آواز چنیں',
+              style: TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: _voices.entries
+                .map((e) => ChoiceChip(
+                      label: Text(e.key, style: const TextStyle(fontSize: 16)),
+                      selected: _voiceName == e.key,
+                      selectedColor: _gold,
+                      onSelected: (_) async {
+                        setState(() {
+                          _voiceName = e.key;
+                          _pitch = e.value[0];
+                          _rate = e.value[1];
+                        });
+                        await _saveVoice();
+                        await _testVoice();
+                      },
+                    ))
+                .toList(),
+          ),
+          const SizedBox(height: 14),
+          Text('آواز کی اونچائی: ${_pitch.toStringAsFixed(2)}'),
+          Slider(
+            value: _pitch,
+            min: 0.5,
+            max: 1.8,
+            activeColor: _gold,
+            onChanged: (v) => setState(() => _pitch = v),
+            onChangeEnd: (_) => _saveVoice(),
+          ),
+          Text('بولنے کی رفتار: ${_rate.toStringAsFixed(2)}'),
+          Slider(
+            value: _rate,
+            min: 0.3,
+            max: 0.8,
+            activeColor: _gold,
+            onChanged: (v) => setState(() => _rate = v),
+            onChangeEnd: (_) => _saveVoice(),
+          ),
+          OutlinedButton.icon(
+            onPressed: _testVoice,
+            icon: const Icon(Icons.volume_up, color: _gold),
+            label: const Text('آواز آزمائیں', style: TextStyle(fontSize: 16)),
+          ),
+
+          const SizedBox(height: 30),
+          const Text('🔒 آپ کا ڈیٹا، صرف آپ کے فون میں',
+              style: TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
           const SizedBox(height: 8),
           const Text(
+              'یہ ایپ صرف آپ کے موبائل میں رہتی ہے۔ ہمارا کوئی سرور نہیں، '
+              'کوئی ٹریکنگ نہیں، اور آپ کا کوئی ڈیٹا کہیں اپ لوڈ نہیں ہوتا۔ '
+              'آپ کے نوٹس، یاد دہانیاں، سیٹنگز اور Gemini key — سب صرف '
+              'آپ کے فون کی اپنی میموری میں محفوظ رہتے ہیں۔\n\n'
+              'صرف ایک بات واضح رہے: جب آپ خود Gemini سے سوال پوچھیں یا '
+              'تصویر دکھائیں، تو وہ سوال یا تصویر جواب کے لیے Google Gemini '
+              'کو جاتی ہے۔ اگر آپ key نہ لگائیں تو ایپ مکمل آف لائن چلتی ہے '
+              'اور آپ کا ڈیٹا فون سے باہر بالکل نہیں جاتا۔',
+              style: TextStyle(fontSize: 16, height: 1.9)),
+          const SizedBox(height: 30),
+          const Text('🗣️ آواز کی کمانڈز',
+              style: TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const SizedBox(height: 8),
+          const Text(
+              '• کچھ بھی پوچھیں (key ہو تو ذہین جواب)\n'
+              '• تصویر دیکھو / یہ کیا ہے؟ (کیمرہ کھلے گا)\n'
               '• وقت کیا ہے؟ / آج کی تاریخ\n'
-              '• لطیفہ سناؤ\n'
-              '• آیت سناؤ / حدیث سناؤ / قول سناؤ\n'
-              '• پانچ جمع تین کتنے ہوئے؟ (جمع، تفریق، ضرب، تقسیم)\n'
-              '• یاد رکھو کہ کل بازار جانا ہے\n'
-              '• میری یاد دہانیاں بتاؤ\n'
-              '• یوٹیوب کھولو / واٹس ایپ کھولو / فیس بک کھولو / گوگل کھولو\n'
-              '• کال کرو 0300… / پیغام بھیجو\n'
-              '• تم کون ہو؟ / شکریہ / خدا حافظ',
+              '• لطیفہ سناؤ / آیت سناؤ / حدیث سناؤ / قول سناؤ\n'
+              '• پانچ جمع تین کتنے ہوئے؟\n'
+              '• نوٹ لکھو کہ… / میرے نوٹس بتاؤ / نوٹ مٹاؤ\n'
+              '• یاد دہانی لگاؤ کہ… / میری یاد دہانیاں بتاؤ\n'
+              '• تلاش کرو … (گوگل کھلے گا)\n'
+              '• یوٹیوب کھولو / واٹس ایپ کھولو / فیس بک کھولو\n'
+              '• کال کرو 0300… / پیغام بھیجو',
               style: TextStyle(fontSize: 16, height: 1.9)),
         ],
       ),
@@ -469,7 +1324,7 @@ class Brain {
 
     // یاد دہانی
     final prefs = await SharedPreferences.getInstance();
-    if (has(['یاد رکھو', 'یاد دہانی لکھ', 'نوٹ کرو', 'yaad rakho'])) {
+    if (has(['یاد رکھو', 'yaad rakho'])) {
       var note = raw
           .replaceAll(RegExp(r'یاد رکھو|یاد دہانی لکھو|نوٹ کرو|کہ'), '')
           .trim();
@@ -486,6 +1341,46 @@ class Brain {
     }
     if (has(['یاد دہانیاں ختم', 'نوٹ مٹا'])) {
       await prefs.remove('notes');
+      return 'تمام یاد دہانیاں ختم کر دیں، علی۔';
+    }
+
+
+    // نوٹس
+    if (has(['نوٹ لکھو', 'نوٹ کرو', 'note likho'])) {
+      var note = raw.replaceAll(RegExp(r'نوٹ لکھو|نوٹ کرو|کہ'), '').trim();
+      if (note.isEmpty) note = raw;
+      final notes = prefs.getStringList('notes') ?? [];
+      notes.add(note);
+      await prefs.setStringList('notes', notes);
+      return 'ٹھیک ہے علی، نوٹ لکھ لیا: $note';
+    }
+    if (has(['میرے نوٹس', 'نوٹس بتاؤ', 'نوٹ سناؤ'])) {
+      final notes = prefs.getStringList('notes') ?? [];
+      if (notes.isEmpty) return 'علی، ابھی کوئی نوٹ محفوظ نہیں ہے۔';
+      return 'آپ کے نوٹس یہ ہیں: ${notes.join('۔ ')}';
+    }
+    if (has(['نوٹ مٹاؤ', 'نوٹس ختم', 'نوٹ ختم'])) {
+      await prefs.remove('notes');
+      return 'تمام نوٹس مٹا دیے، علی۔';
+    }
+    // یاد دہانیاں (وقت سمیت محفوظ)
+    if (has(['یاد دہانی لگاؤ', 'یاد دہانی لکھو'])) {
+      var rem = raw
+          .replaceAll(RegExp(r'یاد دہانی لگاؤ|یاد دہانی لکھو|کہ'), '')
+          .trim();
+      if (rem.isEmpty) rem = raw;
+      final rems = prefs.getStringList('reminders') ?? [];
+      rems.add(rem);
+      await prefs.setStringList('reminders', rems);
+      return 'ٹھیک ہے علی، یاد دہانی لگا دی: $rem';
+    }
+    if (has(['میری یاد دہانیاں', 'یاد دہانیاں بتاؤ', 'یاد دہانیاں سناؤ'])) {
+      final rems = prefs.getStringList('reminders') ?? [];
+      if (rems.isEmpty) return 'علی، ابھی کوئی یاد دہانی محفوظ نہیں ہے۔';
+      return 'آپ کی یاد دہانیاں یہ ہیں: ${rems.join('۔ ')}';
+    }
+    if (has(['یاد دہانیاں ختم', 'یاد دہانی مٹاؤ'])) {
+      await prefs.remove('reminders');
       return 'تمام یاد دہانیاں ختم کر دیں، علی۔';
     }
 
@@ -565,35 +1460,79 @@ class Brain {
     return null;
   }
 
-  /// اختیاری: علی کی اپنی مفت Gemini key سے ذہین جواب۔
-  static Future<String?> gemini(String key, String question) async {
+  static const _model = 'gemini-2.0-flash';
+  static const _persona =
+      'آپ "دوست" ہیں، علی کے آواز والے مددگار۔ ہمیشہ اردو رسم الخط میں، '
+      'مختصر (دو تین جملے) اور پیار بھرے انداز میں جواب دیں، علی کہہ کر بلائیں۔ '
+      'جواب بول کر سنایا جائے گا، اس لیے نشانات اور فہرستیں نہ لکھیں۔';
+
+  static Future<String?> _geminiCall(
+      String key, List<Map<String, dynamic>> contents) async {
     try {
       final res = await http
           .post(
             Uri.parse(
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$key'),
+                'https://generativelanguage.googleapis.com/v1beta/models/$_model:generateContent?key=$key'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {
-                      'text':
-                          'آپ "دوست" ہیں، علی کے آواز والے مددگار۔ ہمیشہ اردو رسم الخط میں، مختصر اور پیار بھرے انداز میں جواب دیں، علی کہہ کر بلائیں۔ سوال: $question'
-                    }
-                  ]
-                }
-              ]
+              'systemInstruction': {
+                'parts': [
+                  {'text': _persona}
+                ]
+              },
+              'contents': contents,
             }),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final text = data['candidates']?[0]?['content']?['parts']?[0]?['text']
-          as String?;
-      return text?.replaceAll('*', '').trim();
+      final parts = data['candidates']?[0]?['content']?['parts'] as List?;
+      if (parts == null || parts.isEmpty) return null;
+      final text = parts.map((p) => p['text'] ?? '').join(' ').trim();
+      return text.isEmpty ? null : text.replaceAll('*', '').trim();
     } catch (_) {
       return null;
     }
+  }
+
+  /// ذہین گفتگو — پچھلی باتیں یاد رکھ کر۔
+  static Future<String?> geminiChat(String key, String question,
+      List<Map<String, String>> history) {
+    final contents = <Map<String, dynamic>>[
+      for (final h in history)
+        {
+          'role': h['role'],
+          'parts': [
+            {'text': h['text']}
+          ]
+        },
+      {
+        'role': 'user',
+        'parts': [
+          {'text': question}
+        ]
+      },
+    ];
+    return _geminiCall(key, contents);
+  }
+
+  /// کیمرہ نظر — تصویر دیکھ کر اردو میں بتانا۔
+  static Future<String?> geminiVision(
+      String key, String base64Image, String mime) {
+    return _geminiCall(key, [
+      {
+        'role': 'user',
+        'parts': [
+          {
+            'text':
+                'اس تصویر میں کیا ہے؟ علی کو اردو میں آسان الفاظ میں بتائیں، '
+                    'اگر کوئی لکھائی ہو تو وہ بھی پڑھ کر سنائیں۔'
+          },
+          {
+            'inlineData': {'mimeType': mime, 'data': base64Image}
+          },
+        ]
+      }
+    ]);
   }
 }
