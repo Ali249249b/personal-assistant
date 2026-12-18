@@ -693,6 +693,22 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: const Icon(Icons.volume_up, color: _gold),
             label: const Text('آواز آزمائیں', style: TextStyle(fontSize: 16)),
           ),
+
+          const SizedBox(height: 30),
+          const Text('🔒 آپ کا ڈیٹا، صرف آپ کے فون میں',
+              style: TextStyle(
+                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const SizedBox(height: 8),
+          const Text(
+              'یہ ایپ صرف آپ کے موبائل میں رہتی ہے۔ ہمارا کوئی سرور نہیں، '
+              'کوئی ٹریکنگ نہیں، اور آپ کا کوئی ڈیٹا کہیں اپ لوڈ نہیں ہوتا۔ '
+              'آپ کے نوٹس، یاد دہانیاں، سیٹنگز اور Gemini key — سب صرف '
+              'آپ کے فون کی اپنی میموری میں محفوظ رہتے ہیں۔\n\n'
+              'صرف ایک بات واضح رہے: جب آپ خود Gemini سے سوال پوچھیں یا '
+              'تصویر دکھائیں، تو وہ سوال یا تصویر جواب کے لیے Google Gemini '
+              'کو جاتی ہے۔ اگر آپ key نہ لگائیں تو ایپ مکمل آف لائن چلتی ہے '
+              'اور آپ کا ڈیٹا فون سے باہر بالکل نہیں جاتا۔',
+              style: TextStyle(fontSize: 16, height: 1.9)),
           const SizedBox(height: 30),
           const Text('🗣️ آواز کی کمانڈز',
               style: TextStyle(
