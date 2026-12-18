@@ -143,8 +143,7 @@ class _SplashPageState extends State<SplashPage>
                     value: _anim.value,
                     minHeight: 6,
                     backgroundColor: Colors.white12,
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(_purple),
+                    valueColor: const AlwaysStoppedAnimation<Color>(_purple),
                   ),
                 ),
               ),
@@ -236,7 +235,7 @@ Widget _onboardScaffold({
                       Text(acceptLabel, style: const TextStyle(fontSize: 16)),
                 ),
               ),
-            ],
+            ]),
           ),
         ],
       ),
@@ -277,8 +276,7 @@ Widget _infoCard(IconData icon, String title, String body,
             ),
             if (needed)
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
                   color: _purple.withOpacity(0.25),
                   borderRadius: BorderRadius.circular(99),
@@ -303,8 +301,7 @@ void _declineDialog(BuildContext context) {
     builder: (ctx) => AlertDialog(
       backgroundColor: _card,
       title: const Text('Theek hai, koi zabardasti nahi'),
-      content: const Text(
-          'Dost aapki marzi ke baghair kuch nahi karega. '
+      content: const Text('Dost aapki marzi ke baghair kuch nahi karega. '
           'Jab dil kare, app dobara khol kar Accept kar dein — '
           'sirf microphone aur camera ki ijazat asal mein maangi jayegi, '
           'woh bhi jab aap khud woh feature istemal karein.'),
@@ -330,8 +327,8 @@ class PermissionsPage extends StatelessWidget {
           'Har ijazat ki wajah neeche saaf likhi hai — sirf jo asal mein '
           'istemal hoti hai wahi maangi jayegi, baqi sirf maloomat ke liye hain.',
       onDecline: () => _declineDialog(context),
-      onAccept: () => Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => const PrivacyPage())),
+      onAccept: () => Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => const PrivacyPage())),
       children: [
         _infoCard(Icons.mic, 'Microphone',
             'Aapki awaaz sunna zaroori hai, warna Dost aapki baat samajh hi nahi sakta. Sirf jab aap mic dabate hain tab sunta hai.',
@@ -366,16 +363,18 @@ class PrivacyPage extends StatelessWidget {
       title: 'Data Aur Privacy',
       subtitle: 'Aapka Data Sirf Aapke Phone Mein',
       onDecline: () => _declineDialog(context),
-      onAccept: () => Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => const IdentityPage())),
+      onAccept: () => Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => const IdentityPage())),
       children: [
         _infoCard(Icons.phone_android, 'Sab kuch phone mein',
             'Aapke notes, yaad-dahaniyan, settings aur Gemini key — sab sirf aapke phone ki apni memory mein save hote hain.'),
         _infoCard(Icons.cloud_off, 'Hamara koi server nahi',
             'Dost ka apna koi server nahi hai. Koi data collect nahi hota, koi tracking ya analytics nahi, kuch kahin upload nahi hota.'),
-        _infoCard(Icons.key, 'Gemini API ki wazahat',
+        _infoCard(
+            Icons.key,
+            'Gemini API ki wazahat',
             'Sirf ek baat saaf rahe: jab aap khud Gemini se sawal poochhein ya tasveer dikhayein, to woh sawal ya tasveer jawab ke liye Google Gemini ko jati hai. '
-            'Agar aap key na lagayein to app mukammal offline chalti hai aur data phone se bahar bilkul nahi jata.'),
+                'Agar aap key na lagayein to app mukammal offline chalti hai aur data phone se bahar bilkul nahi jata.'),
         _infoCard(Icons.lock, 'Key aapki, sirf aapke paas',
             'Gemini key sirf aapke phone mein rehti hai, app ke code mein kahin nahi likhi. Kisi ko na bhejein.'),
       ],
@@ -485,8 +484,8 @@ class _IdentityPageState extends State<IdentityPage> {
             const Text(
                 'Apna naam aur apne assistant ka naam rakhein. '
                 'Yeh naam sirf aapke phone mein save honge.',
-                style:
-                    TextStyle(fontSize: 16, color: Colors.white70, height: 1.5)),
+                style: TextStyle(
+                    fontSize: 16, color: Colors.white70, height: 1.5)),
             const SizedBox(height: 26),
             _field('Your Name', _user, Icons.person),
             const SizedBox(height: 20),
@@ -522,8 +521,8 @@ class _IdentityPageState extends State<IdentityPage> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)),
               ),
-              child: const Text('Save & continue',
-                  style: TextStyle(fontSize: 17)),
+              child:
+                  const Text('Save & continue', style: TextStyle(fontSize: 17)),
             ),
           ],
         ),
@@ -613,8 +612,7 @@ class _HomePageState extends State<HomePage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut);
+            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
       }
     });
   }
@@ -671,16 +669,16 @@ class _HomePageState extends State<HomePage>
     final t = raw.toLowerCase();
 
     // کیمرہ / تصویر کی آواز کمانڈ
-    if (t.contains('تصویر دیکھو') || t.contains('کیمرہ کھولو') ||
+    if (t.contains('تصویر دیکھو') ||
+        t.contains('کیمرہ کھولو') ||
         t.contains('یہ کیا ہے')) {
       await _pickImage(ImageSource.camera);
       return;
     }
     // ویب تلاش
     if (t.contains('تلاش کرو') || t.contains('سرچ کرو')) {
-      final q = raw
-          .replaceAll(RegExp(r'تلاش کرو|سرچ کرو|کہ|کے بارے میں'), '')
-          .trim();
+      final q =
+          raw.replaceAll(RegExp(r'تلاش کرو|سرچ کرو|کہ|کے بارے میں'), '').trim();
       final query = q.isEmpty ? raw : q;
       await launchUrl(
           Uri.parse(
@@ -737,9 +735,8 @@ class _HomePageState extends State<HomePage>
     setState(() => _thinking = true);
     _add('تصویر دیکھ رہا ہوں…', false);
     final bytes = await img.readAsBytes();
-    final mime = img.path.toLowerCase().endsWith('.png')
-        ? 'image/png'
-        : 'image/jpeg';
+    final mime =
+        img.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
     final ans = await Brain.geminiVision(key, base64Encode(bytes), mime);
     setState(() {
       _thinking = false;
@@ -1001,14 +998,14 @@ class _NotesPageState extends State<NotesPage> {
       if (items.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text('ابھی کچھ محفوظ نہیں۔ آواز سے کہیں: نوٹ لکھو… یا یاد دہانی لگاؤ…',
+          child: Text(
+              'ابھی کچھ محفوظ نہیں۔ آواز سے کہیں: نوٹ لکھو… یا یاد دہانی لگاؤ…',
               style: TextStyle(color: Colors.white60, height: 1.7)),
         ),
       ...items.asMap().entries.map((e) => Card(
             color: _card,
             child: ListTile(
-              leading: Icon(reminder ? Icons.alarm : Icons.note,
-                  color: _gold),
+              leading: Icon(reminder ? Icons.alarm : Icons.note, color: _gold),
               title: Text(e.value,
                   style: const TextStyle(fontSize: 16, height: 1.6)),
               trailing: IconButton(
@@ -1087,7 +1084,8 @@ class _SettingsPageState extends State<SettingsPage> {
     await _tts.setLanguage('ur-PK');
     await _tts.setPitch(_pitch);
     await _tts.setSpeechRate(_rate);
-    await _tts.speak('السلام علیکم علی! میں آپ کا دوست ہوں۔ یہ میری نئی آواز ہے۔');
+    await _tts
+        .speak('السلام علیکم علی! میں آپ کا دوست ہوں۔ یہ میری نئی آواز ہے۔');
   }
 
   @override
@@ -1181,7 +1179,6 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: const Icon(Icons.volume_up, color: _gold),
             label: const Text('آواز آزمائیں', style: TextStyle(fontSize: 16)),
           ),
-
           const SizedBox(height: 30),
           const Text('🔒 آپ کا ڈیٹا، صرف آپ کے فون میں',
               style: TextStyle(
@@ -1257,12 +1254,35 @@ class Brain {
   ];
 
   static const _urduNums = {
-    'صفر': 0, 'ایک': 1, 'دو': 2, 'تین': 3, 'چار': 4, 'پانچ': 5,
-    'چھ': 6, 'سات': 7, 'آٹھ': 8, 'نو': 9, 'دس': 10,
-    'گیارہ': 11, 'بارہ': 12, 'تیرہ': 13, 'چودہ': 14, 'پندرہ': 15,
-    'سولہ': 16, 'سترہ': 17, 'اٹھارہ': 18, 'انیس': 19, 'بیس': 20,
-    'تیس': 30, 'چالیس': 40, 'پچاس': 50, 'ساٹھ': 60, 'ستر': 70,
-    'اسی': 80, 'نوے': 90, 'سو': 100,
+    'صفر': 0,
+    'ایک': 1,
+    'دو': 2,
+    'تین': 3,
+    'چار': 4,
+    'پانچ': 5,
+    'چھ': 6,
+    'سات': 7,
+    'آٹھ': 8,
+    'نو': 9,
+    'دس': 10,
+    'گیارہ': 11,
+    'بارہ': 12,
+    'تیرہ': 13,
+    'چودہ': 14,
+    'پندرہ': 15,
+    'سولہ': 16,
+    'سترہ': 17,
+    'اٹھارہ': 18,
+    'انیس': 19,
+    'بیس': 20,
+    'تیس': 30,
+    'چالیس': 40,
+    'پچاس': 50,
+    'ساٹھ': 60,
+    'ستر': 70,
+    'اسی': 80,
+    'نوے': 90,
+    'سو': 100,
   };
 
   static double? _num(String s) {
@@ -1299,12 +1319,27 @@ class Brain {
     final now = DateTime.now();
     if (has(['وقت', 'ٹائم', 'time', 'waqt', 'بجے ہیں'])) {
       final h = now.hour % 12 == 0 ? 12 : now.hour % 12;
-      final period = now.hour < 12 ? 'صبح' : (now.hour < 17 ? 'دوپہر' : (now.hour < 20 ? 'شام' : 'رات'));
+      final period = now.hour < 12
+          ? 'صبح'
+          : (now.hour < 17 ? 'دوپہر' : (now.hour < 20 ? 'شام' : 'رات'));
       return 'علی، اس وقت $period کے $h بج کر ${now.minute} منٹ ہوئے ہیں۔';
     }
     if (has(['تاریخ', 'آج کیا دن', 'date', 'tareekh'])) {
       const days = ['پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ', 'اتوار'];
-      const months = ['جنوری','فروری','مارچ','اپریل','مئی','جون','جولائی','اگست','ستمبر','اکتوبر','نومبر','دسمبر'];
+      const months = [
+        'جنوری',
+        'فروری',
+        'مارچ',
+        'اپریل',
+        'مئی',
+        'جون',
+        'جولائی',
+        'اگست',
+        'ستمبر',
+        'اکتوبر',
+        'نومبر',
+        'دسمبر'
+      ];
       return 'آج ${days[now.weekday - 1]} ہے، ${now.day} ${months[now.month - 1]} ${now.year}۔';
     }
 
@@ -1343,7 +1378,6 @@ class Brain {
       await prefs.remove('notes');
       return 'تمام یاد دہانیاں ختم کر دیں، علی۔';
     }
-
 
     // نوٹس
     if (has(['نوٹ لکھو', 'نوٹ کرو', 'note likho'])) {
@@ -1428,10 +1462,17 @@ class Brain {
 
   static String? _math(String t) {
     final ops = <String, String>{
-      'جمع': '+', 'plus': '+', '+': '+',
-      'تفریق': '-', 'minus': '-', 'منفی': '-',
-      'ضرب': '×', 'multiply': '×', 'گنا': '×',
-      'تقسیم': '÷', 'divide': '÷',
+      'جمع': '+',
+      'plus': '+',
+      '+': '+',
+      'تفریق': '-',
+      'minus': '-',
+      'منفی': '-',
+      'ضرب': '×',
+      'multiply': '×',
+      'گنا': '×',
+      'تقسیم': '÷',
+      'divide': '÷',
     };
     for (final e in ops.entries) {
       if (!t.contains(e.key)) continue;
@@ -1496,8 +1537,8 @@ class Brain {
   }
 
   /// ذہین گفتگو — پچھلی باتیں یاد رکھ کر۔
-  static Future<String?> geminiChat(String key, String question,
-      List<Map<String, String>> history) {
+  static Future<String?> geminiChat(
+      String key, String question, List<Map<String, String>> history) {
     final contents = <Map<String, dynamic>>[
       for (final h in history)
         {
