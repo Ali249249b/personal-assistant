@@ -106,7 +106,7 @@ ThemeData appTheme() {
     useMaterial3: true,
     brightness: Brightness.dark,
     // فونٹ build کے وقت شامل ہوتا ہے؛ نہ ملے تو فون کا اپنا فونٹ چلتا ہے
-    fontFamily: 'NotoNaskh',
+    fontFamily: 'UrduFont',
     scaffoldBackgroundColor: background,
     colorScheme: ColorScheme.fromSeed(
       seedColor: accent,

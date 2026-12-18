@@ -59,9 +59,10 @@ jobs:
       - name: Add Urdu font
         run: |
           mkdir -p fonts
-          URL='https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf'
-          if curl -sSfL --retry 3 -o fonts/NotoNaskh.ttf "$URL"; then
-            printf '\n  fonts:\n    - family: NotoNaskh\n      fonts:\n        - asset: fonts/NotoNaskh.ttf\n' >> pubspec.yaml
+          BASE='https://github.com/google/fonts/raw/main/ofl'
+          if curl -sSfL --retry 3 -o fonts/UrduFont.ttf "$BASE/notonastaliqurdu/NotoNastaliqUrdu%5Bwght%5D.ttf" \
+             || curl -sSfL --retry 3 -o fonts/UrduFont.ttf "$BASE/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"; then
+            printf '\n  fonts:\n    - family: UrduFont\n      fonts:\n        - asset: fonts/UrduFont.ttf\n' >> pubspec.yaml
           else
             echo "::warning::Urdu font download failed, using the phone font"
           fi
