@@ -70,8 +70,8 @@ jobs:
         run: |
           RES=android/app/src/main/res
           mkdir -p "$RES/drawable" "$RES/drawable-v21" "$RES/values-v31" "$RES/values-night-v31"
-          printf '%s\n' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item><color android:color="#17132B"/></item>' '    <item><bitmap android:gravity="center" android:src="@mipmap/ic_launcher"/></item>' '</layer-list>' | tee "$RES/drawable/launch_background.xml" > "$RES/drawable-v21/launch_background.xml"
-          printf '%s\n' '<resources>' '    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">' '        <item name="android:windowBackground">@drawable/launch_background</item>' '        <item name="android:windowSplashScreenBackground">#17132B</item>' '    </style>' '</resources>' | tee "$RES/values-v31/styles.xml" > "$RES/values-night-v31/styles.xml"
+          printf '%s\n' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item><color android:color="#0D2A22"/></item>' '    <item><bitmap android:gravity="center" android:src="@mipmap/ic_launcher"/></item>' '</layer-list>' | tee "$RES/drawable/launch_background.xml" > "$RES/drawable-v21/launch_background.xml"
+          printf '%s\n' '<resources>' '    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">' '        <item name="android:windowBackground">@drawable/launch_background</item>' '        <item name="android:windowSplashScreenBackground">#0D2A22</item>' '    </style>' '</resources>' | tee "$RES/values-v31/styles.xml" > "$RES/values-night-v31/styles.xml"
 
       - name: Install dependencies
         run: flutter pub get

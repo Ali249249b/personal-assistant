@@ -81,16 +81,16 @@ class _PersonalAssistantAppState extends State<PersonalAssistantApp> {
 
 /// پوری ایپ کے رنگ ایک جگہ
 class AppColors {
-  static const Color bg = Color(0xFF17132B);
-  static const Color surface = Color(0xFF251F45);
-  static const Color navBar = Color(0xFF201A3D);
-  static const Color outline = Color(0xFF4C4380);
-  static const Color accent = Color(0xFFA78BFA);
-  static const Color accentSoft = Color(0xFFC4B5FD);
-  static const Color accentDeep = Color(0xFF5B45B0);
-  static const Color userBubble = Color(0xFF3B3169);
-  static const Color textMain = Color(0xFFF5F3FF);
-  static const Color textMuted = Color(0xFFB7AFD9);
+  static const Color bg = Color(0xFF0D2A22);
+  static const Color surface = Color(0xFF14403A);
+  static const Color navBar = Color(0xFF103329);
+  static const Color outline = Color(0xFF2F6B5C);
+  static const Color accent = Color(0xFF34D399);
+  static const Color accentSoft = Color(0xFF6EE7B7);
+  static const Color accentDeep = Color(0xFF047857);
+  static const Color userBubble = Color(0xFF1F5A4B);
+  static const Color textMain = Color(0xFFE8FFF5);
+  static const Color textMuted = Color(0xFFA7D8C4);
 }
 
 /// پوری ایپ کا ایک ہی انداز
@@ -435,7 +435,7 @@ class WavePainter extends CustomPainter {
       [99.0, 6.0, 5.0, -1.0],
       [109.0, 5.0, 7.0, 2.0],
     ];
-    const colors = [Color(0xCCC4B5FD), Color(0x99A78BFA), Color(0x664FC3F7)];
+    const colors = [Color(0xCC6EE7B7), Color(0x9934D399), Color(0x6622D3EE)];
 
     for (var w = 0; w < waves.length; w++) {
       final radius = waves[w][0];
