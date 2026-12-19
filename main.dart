@@ -1,4 +1,4 @@
-// دوست v3.3.1 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.3.2 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
@@ -16,15 +16,77 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// محفوظ طریقے سے محفوظ شدہ قدر پڑھیں — پرانی قدر کی قسم بدل گئی ہو
+/// تو ایپ گرنے کے بجائے طے شدہ قدر استعمال ہوگی۔
+bool _prefsBool(SharedPreferences p, String key, bool fallback) {
+  try {
+    final v = p.get(key);
+    return v is bool ? v : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+String _prefsString(SharedPreferences p, String key, String fallback) {
+  try {
+    final v = p.get(key);
+    return v is String ? v : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+double _prefsDouble(SharedPreferences p, String key, double fallback) {
+  try {
+    final v = p.get(key);
+    return v is num ? v.toDouble() : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await _configureBackgroundService();
+  // کوئی بھی خرابی آئے تو ایپ بند ہونے کے بجائے اردو پیغام دکھائے۔
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  ErrorWidget.builder = (details) => const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          backgroundColor: Color(0xFF050B1E),
+          body: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'معذرت علی، ایپ میں ایک خرابی آ گئی ہے۔\n'
+                'ایپ بند کر کے دوبارہ کھولیں۔',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 20, height: 1.8),
+              ),
+            ),
+          ),
+        ),
+      );
+  // ایپ پہلے کھلے گی؛ بیک گراؤنڈ سروس بعد میں لگے گی۔
+  // پہلے سروس کا انتظار ہوتا تھا، وہ رک جائے تو اسکرین ہی نہیں آتی تھی۔
   runApp(const DostApp());
+  unawaited(_configureBackgroundServiceSafely());
+}
+
+/// بیک گراؤنڈ سروس محفوظ طریقے سے لگائیں — خرابی آئے تو ایپ چلتی رہے۔
+Future<void> _configureBackgroundServiceSafely() async {
+  try {
+    await _configureBackgroundService()
+        .timeout(const Duration(seconds: 10));
+  } catch (_) {
+    // سروس نہ لگے تو بھی ایپ عام طریقے سے چلے گی۔
+  }
 }
 
 Future<void> _configureBackgroundService() async {
   final prefs = await SharedPreferences.getInstance();
-  final enabled = prefs.getBool('bg_service') ?? false;
+  final enabled = _prefsBool(prefs, 'bg_service', false);
   final service = FlutterBackgroundService();
   await service.configure(
     androidConfiguration: AndroidConfiguration(
@@ -43,6 +105,7 @@ Future<void> _configureBackgroundService() async {
 
 @pragma('vm:entry-point')
 void _onBackgroundStart(ServiceInstance service) async {
+  try {
   if (service is AndroidServiceInstance) {
     service.setAsForegroundService();
     service.setForegroundNotificationInfo(
@@ -51,11 +114,16 @@ void _onBackgroundStart(ServiceInstance service) async {
   service.on('stop').listen((_) => service.stopSelf());
   // نوٹیفکیشن تازہ رکھیں تاکہ سروس چلتی رہے۔
   Timer.periodic(const Duration(minutes: 1), (_) {
-    if (service is AndroidServiceInstance) {
-      service.setForegroundNotificationInfo(
-          title: 'دوست', content: 'دوست سن رہا ہے');
-    }
+    try {
+      if (service is AndroidServiceInstance) {
+        service.setForegroundNotificationInfo(
+            title: 'دوست', content: 'دوست سن رہا ہے');
+      }
+    } catch (_) {}
   });
+  } catch (_) {
+    // سروس میں خرابی آئے تو ایپ پر اثر نہیں پڑے گا۔
+  }
 }
 
 /// آن لائن آواز کا نتیجہ — ناکامی خاموش نہیں رہے گی، وجہ اسکرین پر نظر آئے گی۔
@@ -71,7 +139,7 @@ class OnlineVoiceResult {
 Future<OnlineVoiceResult> _speakOnline(String text, AudioPlayer player,
     {String? preset}) async {
   final prefs = await SharedPreferences.getInstance();
-  final name = preset ?? prefs.getString('voice_name') ?? 'نرم آواز';
+  final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
   final playbackRate = name == 'نرم آواز'
       ? 1.18
       : name == 'مردانہ آواز'
@@ -154,14 +222,15 @@ Future<void> _applyTtsVoice(FlutterTts tts,
     {String? preset, double? pitch, double? rate}) async {
   final p = await SharedPreferences.getInstance();
   // پرانی بھاری آواز والی سیٹنگ ایک بار نرم آواز سے بدل دیں۔
-  if (!(p.getBool('voice_v331') ?? false)) {
+  if (!_prefsBool(p, 'voice_v331', false)) {
     await p.setBool('voice_v331', true);
     await p.setString('voice_name', 'نرم آواز');
     await p.setDouble('voice_pitch', 1.35);
     await p.setDouble('voice_rate', 0.42);
   }
-  final name = preset ?? p.getString('voice_name') ?? 'نرم آواز';
+  final name = preset ?? _prefsString(p, 'voice_name', 'نرم آواز');
   final values = _voicePresets[name] ?? _voicePresets['نرم آواز']!;
+  try {
   await tts.setLanguage('ur-PK');
   await tts.setVolume(1.0);
   // فون میں اردو آواز موجود ہو تو پسند کے مطابق چننے کی کوشش کریں۔
@@ -196,6 +265,9 @@ Future<void> _applyTtsVoice(FlutterTts tts,
   // اونچائی اور رفتار آواز چننے کے بعد لگائیں، ورنہ فون انہیں واپس عام کر دیتا ہے۔
   await tts.setPitch(pitch ?? values[0]);
   await tts.setSpeechRate(rate ?? values[1]);
+  } catch (_) {
+    // آواز کی سیٹنگ نہ لگے تو بھی ایپ چلتی رہے گی۔
+  }
 }
 
 class DostApp extends StatelessWidget {
@@ -245,8 +317,13 @@ class _SplashPageState extends State<SplashPage>
   }
 
   Future<void> _go() async {
-    final prefs = await SharedPreferences.getInstance();
-    final onboarded = prefs.getBool('onboarded_v32') ?? false;
+    var onboarded = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      onboarded = _prefsBool(prefs, 'onboarded_v32', false);
+    } catch (_) {
+      onboarded = true; // خرابی ہو تو سیدھا مرکزی اسکرین کھولیں۔
+    }
     await Future.delayed(const Duration(milliseconds: 2300));
     if (!mounted) return;
     Navigator.pushReplacement(
@@ -306,7 +383,7 @@ class _SplashPageState extends State<SplashPage>
                     color: Colors.white,
                     letterSpacing: 1.5)),
             const SizedBox(height: 6),
-            const Text('Your AI Assistant · v3.3.1',
+            const Text('Your AI Assistant · v3.3.2',
                 style: TextStyle(fontSize: 18, color: Colors.white70)),
             const SizedBox(height: 44),
             SizedBox(
@@ -742,34 +819,58 @@ class _HomePageState extends State<HomePage>
   Future<void> _applyVoice() => _applyTtsVoice(_tts);
 
   Future<void> _init() async {
-    _ready = await _stt.initialize(
-      onStatus: (s) {
-        if (s == 'done' || s == 'notListening') {
-          if (mounted) setState(() => _listening = false);
-        }
-      },
-      onError: (_) {
-        if (mounted) setState(() => _listening = false);
-      },
-    );
-    final locales = await _stt.locales();
-    if (!locales.any((l) => l.localeId.startsWith('ur'))) {
-      _locale = 'en_US';
+    // ہر قدم الگ محفوظ ہے: ایک چیز نہ چلے تو ایپ پھر بھی کھلی رہے گی
+    // اور علی کو اسکرین پر اردو میں وجہ نظر آئے گی۔
+    try {
+      _ready = await _stt
+          .initialize(
+            onStatus: (st) {
+              if (st == 'done' || st == 'notListening') {
+                if (mounted) setState(() => _listening = false);
+              }
+            },
+            onError: (_) {
+              if (mounted) setState(() => _listening = false);
+            },
+          )
+          .timeout(const Duration(seconds: 10),
+              onTimeout: () => false);
+    } catch (_) {
+      _ready = false;
     }
-    await _applyVoice();
-    _tts.setStartHandler(() {
-      if (mounted) setState(() => _speaking = true);
-    });
-    _tts.setCompletionHandler(() {
-      if (mounted) setState(() => _speaking = false);
-    });
+    try {
+      final locales = await _stt.locales();
+      if (!locales.any((l) => l.localeId.startsWith('ur'))) {
+        _locale = 'en_US';
+      }
+    } catch (_) {}
+    try {
+      await _applyVoice();
+      _tts.setStartHandler(() {
+        if (mounted) setState(() => _speaking = true);
+      });
+      _tts.setCompletionHandler(() {
+        if (mounted) setState(() => _speaking = false);
+      });
+    } catch (_) {}
     if (mounted) setState(() {});
-    final prefs = await SharedPreferences.getInstance();
-    final userName = prefs.getString('user_name') ?? 'Ali';
-    final assistantName = prefs.getString('assistant_name') ?? 'Dost';
-    _say('السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
-        'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
-        'میں بتاؤں گا اس میں کیا ہے۔');
+    var userName = 'Ali';
+    var assistantName = 'Dost';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      userName = _prefsString(prefs, 'user_name', 'Ali');
+      assistantName = _prefsString(prefs, 'assistant_name', 'Dost');
+    } catch (_) {}
+    try {
+      await _say('السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
+          'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
+          'میں بتاؤں گا اس میں کیا ہے۔');
+    } catch (_) {
+      if (mounted) {
+        _add('السلام علیکم علی! میں آپ کا دوست ہوں۔ '
+            'آواز میں خرابی آ گئی ہے، مگر ایپ کھل گئی ہے۔', false);
+      }
+    }
   }
 
   @override
@@ -791,25 +892,42 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _say(String text) async {
     _add(text, false);
-    await _tts.stop();
-    await _player.stop();
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool('online_voice') ?? true) {
+    try {
+      await _tts.stop();
+    } catch (_) {}
+    try {
+      await _player.stop();
+    } catch (_) {}
+    var online = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      online = _prefsBool(prefs, 'online_voice', true);
+    } catch (_) {}
+    if (online) {
       if (mounted) setState(() => _speaking = true);
-      final result = await _speakOnline(text, _player);
+      OnlineVoiceResult result;
+      try {
+        result = await _speakOnline(text, _player);
+      } catch (_) {
+        result = const OnlineVoiceResult(false, 'آن لائن آواز چل نہیں سکی');
+      }
       if (mounted) setState(() => _speaking = false);
       if (result.ok) return;
       // خاموش فال بیک نہیں: علی کو اسکرین پر صاف بتائیں۔
       _add('⚠️ آن لائن آواز نہیں آئی (${result.message})، '
           'اس لیے فون والی آواز چل رہی ہے۔', false);
     }
-    await _applyVoice();
-    await _tts.speak(text);
+    try {
+      await _applyVoice();
+      await _tts.speak(text);
+    } catch (_) {
+      _add('⚠️ آواز چل نہیں سکی، مگر جواب اوپر لکھا ہے۔', false);
+    }
   }
 
   Future<String> _key() async {
     final p = await SharedPreferences.getInstance();
-    return p.getString('gemini_key') ?? '';
+    return _prefsString(p, 'gemini_key', '');
   }
 
   Future<void> _toggleListen() async {
@@ -1249,18 +1367,31 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    _applyTtsVoice(_tts).then((_) => SharedPreferences.getInstance()).then((p) {
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      await _applyTtsVoice(_tts);
+    } catch (_) {}
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!mounted) return;
       setState(() {
-        _ctrl.text = p.getString('gemini_key') ?? '';
-        _onlineVoice = p.getBool('online_voice') ?? true;
-        _bgService = p.getBool('bg_service') ?? false;
-        _pitch = p.getDouble('voice_pitch') ?? 1.35;
-        _rate = p.getDouble('voice_rate') ?? 0.42;
-        _voiceName = _voices.containsKey(p.getString('voice_name'))
-            ? p.getString('voice_name')!
-            : 'نرم آواز';
+        _ctrl.text = _prefsString(p, 'gemini_key', '');
+        _onlineVoice = _prefsBool(p, 'online_voice', true);
+        _bgService = _prefsBool(p, 'bg_service', false);
+        _pitch = _prefsDouble(p, 'voice_pitch', 1.35);
+        _rate = _prefsDouble(p, 'voice_rate', 0.42);
+        final saved = _prefsString(p, 'voice_name', 'نرم آواز');
+        _voiceName = _voices.containsKey(saved) ? saved : 'نرم آواز';
       });
-    });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _voiceStatus =
+            '⚠️ سیٹنگز پڑھنے میں خرابی آئی، طے شدہ سیٹنگز چل رہی ہیں');
+      }
+    }
   }
 
   Future<void> _saveVoice() async {
@@ -1295,18 +1426,35 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _setBackground(bool on) async {
-    final p = await SharedPreferences.getInstance();
-    if (on) {
-      // اجازتیں صاف مانگیں، زبردستی نہیں۔
-      // مائیک کی اجازت ایپ پہلے ہی مانگتی ہے؛ نوٹیفکیشن سروس خود دکھائے گی۔
-      await p.setBool('bg_service', true);
-      await _configureBackgroundService();
-      await FlutterBackgroundService().startService();
-    } else {
-      await p.setBool('bg_service', false);
-      FlutterBackgroundService().invoke('stop');
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (on) {
+        // اجازتیں صاف مانگیں، زبردستی نہیں۔
+        await p.setBool('bg_service', true);
+        await _configureBackgroundService()
+            .timeout(const Duration(seconds: 10));
+        await FlutterBackgroundService()
+            .startService()
+            .timeout(const Duration(seconds: 10));
+      } else {
+        await p.setBool('bg_service', false);
+        FlutterBackgroundService().invoke('stop');
+      }
+      if (mounted) setState(() => _bgService = on);
+    } catch (_) {
+      // سروس نہ لگے تو ایپ بند نہیں ہوگی، وجہ اسکرین پر آئے گی۔
+      try {
+        final p = await SharedPreferences.getInstance();
+        await p.setBool('bg_service', false);
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _bgService = false;
+          _voiceStatus =
+              '⚠️ بیک گراؤنڈ سروس نہیں چل سکی، ایپ عام طریقے سے چلے گی';
+        });
+      }
     }
-    if (mounted) setState(() => _bgService = on);
   }
 
   @override
