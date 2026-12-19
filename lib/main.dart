@@ -1,4 +1,4 @@
-// دوست v3.3.4 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.4.0 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
@@ -43,6 +43,78 @@ double _prefsDouble(SharedPreferences p, String key, double fallback) {
     return v is num ? v.toDouble() : fallback;
   } catch (_) {
     return fallback;
+  }
+}
+
+
+/// ============ زبانیں (32) ============
+/// چنی ہوئی زبان فون میں محفوظ رہتی ہے۔ انٹرفیس، سننا، بولنا اور
+/// Gemini کا جواب — سب اسی زبان میں ہوتے ہیں جہاں ممکن ہو۔
+class AppLang {
+  final String code, native, english, stt, tts, female, male, sample;
+  final List<String> ui;
+  const AppLang(this.code, this.native, this.english, this.stt, this.tts,
+      this.female, this.male, this.sample, this.ui);
+  String t(String key) {
+    final i = _uiKeys.indexOf(key);
+    if (i < 0 || i >= ui.length) return key;
+    return ui[i];
+  }
+  bool get rtl => const ['ur','ar','ps','sd','fa'].contains(code);
+}
+
+const _uiKeys = ['home','scan','memories','chat','settings','music','study',
+  'journal','weather','today','mood','listening','speaking','thinking',
+  'tapMic','howHelp','language','battery'];
+
+const _langs = <AppLang>[
+  AppLang('ur','اردو','Urdu','ur_PK','ur-PK','ur-PK-UzmaNeural','ur-PK-AsadNeural','السلام علیکم علی، میں آپ کا دوست ہوں',['مرکزی','اسکین','یادیں','چیٹ','سیٹنگز','موسیقی','پڑھائی','جرنل','موسم','آج','مزاج','سن رہا ہوں…','بول رہا ہوں…','سوچ رہا ہوں…','مائیک دبا کر بولیں','میں آپ کی کیا مدد کروں؟','زبان','بیٹری']),
+  AppLang('hi','हिन्दी','Hindi','hi_IN','hi-IN','hi-IN-SwaraNeural','hi-IN-MadhurNeural','नमस्ते अली, मैं आपका दोस्त हूँ',['होम','स्कैन','यादें','चैट','सेटिंग्स','संगीत','पढ़ाई','जर्नल','मौसम','आज','मूड','सुन रहा हूँ…','बोल रहा हूँ…','सोच रहा हूँ…','माइक दबाकर बोलें','मैं आपकी कैसे मदद करूँ?','भाषा','बैटरी']),
+  AppLang('en','English','English','en_US','en-US','en-US-AriaNeural','en-US-GuyNeural','Hello Ali, I am your Dost',['Home','Scan','Memories','Chat','Settings','Music','Study','Journal','Weather','Today','Mood','Listening…','Speaking…','Thinking…','Tap mic and speak','How can I help you?','Language','Battery']),
+  AppLang('ar','العربية','Arabic','ar_SA','ar-SA','ar-SA-ZariyahNeural','ar-SA-HamedNeural','السلام عليكم علي، أنا صديقك',['الرئيسية','مسح','الذكريات','محادثة','الإعدادات','موسيقى','دراسة','يوميات','الطقس','اليوم','المزاج','أستمع…','أتحدث…','أفكر…','اضغط الميكروفون وتحدث','كيف أستطيع مساعدتك؟','اللغة','البطارية']),
+  AppLang('pa','ਪੰਜਾਬੀ','Punjabi','pa_IN','pa-IN','pa-IN-VaaniNeural','pa-IN-OjasNeural','ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਅਲੀ, ਮੈਂ ਤੁਹਾਡਾ ਦੋਸਤ ਹਾਂ',['ਘਰ','ਸਕੈਨ','ਯਾਦਾਂ','ਚੈਟ','ਸੈਟਿੰਗਾਂ','ਸੰਗੀਤ','ਪੜ੍ਹਾਈ','ਜਰਨਲ','ਮੌਸਮ','ਅੱਜ','ਮੂਡ','ਸੁਣ ਰਿਹਾ ਹਾਂ…','ਬੋਲ ਰਿਹਾ ਹਾਂ…','ਸੋਚ ਰਿਹਾ ਹਾਂ…','ਮਾਈਕ ਦਬਾ ਕੇ ਬੋਲੋ','ਮੈਂ ਤੁਹਾਡੀ ਕਿਵੇਂ ਮਦਦ ਕਰਾਂ?','ਭਾਸ਼ਾ','ਬੈਟਰੀ']),
+  AppLang('ps','پښتو','Pashto','ps_AF','ps-AF','ps-AF-LatifaNeural','ps-AF-GulNawazNeural','السلام علیکم علي، زه ستا دوست یم',['کور','سکین','یادښتونه','چیټ','تنظیمات','موسیقي','زده کړه','ژورنال','هوا','نن','مزاج','اورېږم…','غږېږم…','فکر کوم…','مایک کېکاږئ او وغږېږئ','څنګه مرسته کولای شم؟','ژبه','بیټرۍ']),
+  // سندھی کی Microsoft آواز ابھی نہیں، اس لیے اردو آواز متبادل ہے۔
+  AppLang('sd','سنڌي','Sindhi','sd_PK','ur-PK','ur-PK-UzmaNeural','ur-PK-AsadNeural','السلام عليڪم علي، مان توهان جو دوست آهيان',['گھر','اسڪين','يادون','چيٽ','سيٽنگون','موسيقي','پڙهائي','جرنل','موسم','اڄ','مزاج','ٻڌي رهيو آهيان…','ڳالهائي رهيو آهيان…','سوچي رهيو آهيان…','مائڪ دٻائي ڳالهايو','مان توهان جي ڪيئن مدد ڪريان؟','ٻولي','بيٽري']),
+  AppLang('bn','বাংলা','Bengali','bn_IN','bn-IN','bn-IN-TanishaaNeural','bn-IN-BashkarNeural','হ্যালো আলি, আমি তোমার বন্ধু',['হোম','স্ক্যান','স্মৃতি','চ্যাট','সেটিংস','সংগীত','পড়াশোনা','জার্নাল','আবহাওয়া','আজ','মেজাজ','শুনছি…','বলছি…','ভাবছি…','মাইক চেপে বলুন','আমি কীভাবে সাহায্য করতে পারি?','ভাষা','ব্যাটারি']),
+  AppLang('tr','Türkçe','Turkish','tr_TR','tr-TR','tr-TR-EmelNeural','tr-TR-AhmetNeural','Merhaba Ali, ben senin Dostunum',['Ana Sayfa','Tara','Anılar','Sohbet','Ayarlar','Müzik','Çalışma','Günlük','Hava Durumu','Bugün','Ruh Hali','Dinliyorum…','Konuşuyorum…','Düşünüyorum…','Mikrofona basıp konuşun','Size nasıl yardım edebilirim?','Dil','Pil']),
+  AppLang('fa','فارسی','Persian','fa_IR','fa-IR','fa-IR-DilaraNeural','fa-IR-FaridNeural','سلام علی، من دوست تو هستم',['خانه','اسکن','خاطرات','گفتگو','تنظیمات','موسیقی','مطالعه','دفترچه','آب‌وهوا','امروز','حال‌وهوا','گوش می‌دهم…','صحبت می‌کنم…','فکر می‌کنم…','میکروفون را بزنید و صحبت کنید','چطور می‌توانم کمک کنم؟','زبان','باتری']),
+  AppLang('fr','Français','French','fr_FR','fr-FR','fr-FR-DeniseNeural','fr-FR-HenriNeural','Bonjour Ali, je suis ton Dost',['Accueil','Scanner','Souvenirs','Discussion','Réglages','Musique','Étude','Journal','Météo',"Aujourd'hui",'Humeur',"J'écoute…",'Je parle…','Je réfléchis…','Appuyez sur le micro et parlez','Comment puis-je vous aider ?','Langue','Batterie']),
+  AppLang('de','Deutsch','German','de_DE','de-DE','de-DE-KatjaNeural','de-DE-ConradNeural','Hallo Ali, ich bin dein Dost',['Start','Scannen','Erinnerungen','Chat','Einstellungen','Musik','Lernen','Tagebuch','Wetter','Heute','Stimmung','Ich höre zu…','Ich spreche…','Ich denke nach…','Mikrofon tippen und sprechen','Wie kann ich helfen?','Sprache','Akku']),
+  AppLang('es','Español','Spanish','es_ES','es-ES','es-ES-ElviraNeural','es-ES-AlvaroNeural','Hola Ali, soy tu Dost',['Inicio','Escanear','Recuerdos','Chat','Ajustes','Música','Estudio','Diario','Clima','Hoy','Ánimo','Escuchando…','Hablando…','Pensando…','Toca el micrófono y habla','¿Cómo puedo ayudarte?','Idioma','Batería']),
+  AppLang('it','Italiano','Italian','it_IT','it-IT','it-IT-ElsaNeural','it-IT-DiegoNeural','Ciao Ali, sono il tuo Dost',['Home','Scansione','Ricordi','Chat','Impostazioni','Musica','Studio','Diario','Meteo','Oggi','Umore','Ascolto…','Parlo…','Penso…','Tocca il microfono e parla','Come posso aiutarti?','Lingua','Batteria']),
+  AppLang('pt','Português','Portuguese','pt_PT','pt-PT','pt-PT-RaquelNeural','pt-PT-DuarteNeural','Olá Ali, sou o teu Dost',['Início','Digitalizar','Memórias','Chat','Definições','Música','Estudo','Diário','Tempo','Hoje','Humor','Ouvindo…','Falando…','Pensando…','Toque no microfone e fale','Como posso ajudar?','Idioma','Bateria']),
+  AppLang('ru','Русский','Russian','ru_RU','ru-RU','ru-RU-SvetlanaNeural','ru-RU-DmitryNeural','Привет Али, я твой Дост',['Главная','Сканировать','Воспоминания','Чат','Настройки','Музыка','Учёба','Дневник','Погода','Сегодня','Настроение','Слушаю…','Говорю…','Думаю…','Нажмите микрофон и говорите','Чем могу помочь?','Язык','Батарея']),
+  AppLang('zh','中文','Chinese','zh_CN','zh-CN','zh-CN-XiaoxiaoNeural','zh-CN-YunyangNeural','你好阿里，我是你的朋友 Dost',['主页','扫描','记忆','聊天','设置','音乐','学习','日记','天气','今天','心情','正在听…','正在说…','正在思考…','点麦克风说话','我能帮你什么？','语言','电池']),
+  AppLang('ja','日本語','Japanese','ja_JP','ja-JP','ja-JP-NanamiNeural','ja-JP-KeitaNeural','こんにちはアリ、私はあなたのドストです',['ホーム','スキャン','メモリー','チャット','設定','音楽','勉強','日記','天気','今日','気分','聞いています…','話しています…','考えています…','マイクを押して話してください','何をお手伝いしましょうか？','言語','バッテリー']),
+  AppLang('ko','한국어','Korean','ko_KR','ko-KR','ko-KR-SunHiNeural','ko-KR-InJoonNeural','안녕 알리, 나는 너의 도스트야',['홈','스캔','기억','채팅','설정','음악','공부','일기','날씨','오늘','기분','듣고 있어요…','말하고 있어요…','생각 중이에요…','마이크를 누르고 말하세요','무엇을 도와드릴까요?','언어','배터리']),
+  AppLang('id','Bahasa Indonesia','Indonesian','id_ID','id-ID','id-ID-GadisNeural','id-ID-ArdiNeural','Halo Ali, saya Dost kamu',['Beranda','Pindai','Kenangan','Obrolan','Pengaturan','Musik','Belajar','Jurnal','Cuaca','Hari Ini','Suasana','Mendengarkan…','Berbicara…','Berpikir…','Ketuk mikrofon dan bicara','Bagaimana saya bisa membantu?','Bahasa','Baterai']),
+  AppLang('ms','Bahasa Melayu','Malay','ms_MY','ms-MY','ms-MY-YasminNeural','ms-MY-OsmanNeural','Hai Ali, saya Dost anda',['Laman Utama','Imbas','Memori','Sembang','Tetapan','Muzik','Belajar','Jurnal','Cuaca','Hari Ini','Perasaan','Mendengar…','Bercakap…','Berfikir…','Ketik mikrofon dan bercakap','Bagaimana saya boleh membantu?','Bahasa','Bateri']),
+  AppLang('th','ไทย','Thai','th_TH','th-TH','th-TH-PremwadeeNeural','th-TH-NiwatNeural','สวัสดีอาลี ฉันคือดอสต์ของคุณ',['หน้าแรก','สแกน','ความทรงจำ','แชท','การตั้งค่า','เพลง','เรียน','บันทึก','อากาศ','วันนี้','อารมณ์','กำลังฟัง…','กำลังพูด…','กำลังคิด…','แตะไมค์แล้วพูด','ฉันช่วยอะไรได้บ้าง?','ภาษา','แบตเตอรี่']),
+  AppLang('vi','Tiếng Việt','Vietnamese','vi_VN','vi-VN','vi-VN-HoaiMyNeural','vi-VN-NamMinhNeural','Xin chào Ali, tôi là Dost của bạn',['Trang chủ','Quét','Ký ức','Trò chuyện','Cài đặt','Âm nhạc','Học tập','Nhật ký','Thời tiết','Hôm nay','Tâm trạng','Đang nghe…','Đang nói…','Đang nghĩ…','Chạm mic và nói','Tôi có thể giúp gì?','Ngôn ngữ','Pin']),
+  AppLang('ta','தமிழ்','Tamil','ta_IN','ta-IN','ta-IN-PallaviNeural','ta-IN-ValluvarNeural','வணக்கம் அலி, நான் உங்கள் தோஸ்த்',['முகப்பு','ஸ்கேன்','நினைவுகள்','அரட்டை','அமைப்புகள்','இசை','படிப்பு','நாட்குறிப்பு','வானிலை','இன்று','மனநிலை','கேட்கிறேன்…','பேசுகிறேன்…','யோசிக்கிறேன்…','மைக்கைத் தட்டிப் பேசுங்கள்','நான் எப்படி உதவ முடியும்?','மொழி','பேட்டரி']),
+  AppLang('te','తెలుగు','Telugu','te_IN','te-IN','te-IN-ShrutiNeural','te-IN-MohanNeural','హలో అలీ, నేను మీ దోస్త్‌ని',['హోమ్','స్కాన్','జ్ఞాపకాలు','చాట్','సెట్టింగ్‌లు','సంగీతం','చదువు','జర్నల్','వాతావరణం','ఈరోజు','మూడ్','వింటున్నాను…','మాట్లాడుతున్నాను…','ఆలోచిస్తున్నాను…','మైక్ నొక్కి మాట్లాడండి','నేను ఎలా సహాయం చేయగలను?','భాష','బ్యాటరీ']),
+  AppLang('mr','मराठी','Marathi','mr_IN','mr-IN','mr-IN-AarohiNeural','mr-IN-ManoharNeural','नमस्कार अली, मी तुमचा दोस्त आहे',['होम','स्कॅन','आठवणी','चॅट','सेटिंग्ज','संगीत','अभ्यास','जर्नल','हवामान','आज','मूड','ऐकत आहे…','बोलत आहे…','विचार करत आहे…','माइक दाबून बोला','मी कशी मदत करू?','भाषा','बॅटरी']),
+  AppLang('gu','ગુજરાતી','Gujarati','gu_IN','gu-IN','gu-IN-DhwaniNeural','gu-IN-NiranjanNeural','નમસ્તે અલી, હું તમારો દોસ્ત છું',['હોમ','સ્કેન','યાદો','ચેટ','સેટિંગ્સ','સંગીત','અભ્યાસ','જર્નલ','હવામાન','આજે','મૂડ','સાંભળું છું…','બોલું છું…','વિચારું છું…','માઇક દબાવીને બોલો','હું કેવી રીતે મદદ કરી શકું?','ભાષા','બેટરી']),
+  AppLang('kn','ಕನ್ನಡ','Kannada','kn_IN','kn-IN','kn-IN-SapnaNeural','kn-IN-GaganNeural','ಹಲೋ ಅಲಿ, ನಾನು ನಿಮ್ಮ ದೋಸ್ತ್',['ಹೋಮ್','ಸ್ಕ್ಯಾನ್','ನೆನಪುಗಳು','ಚಾಟ್','ಸೆಟ್ಟಿಂಗ್‌ಗಳು','ಸಂಗೀತ','ಅಧ್ಯಯನ','ಜರ್ನಲ್','ಹವಾಮಾನ','ಇಂದು','ಮನಸ್ಥಿತಿ','ಕೇಳುತ್ತಿದ್ದೇನೆ…','ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ…','ಯೋಚಿಸುತ್ತಿದ್ದೇನೆ…','ಮೈಕ್ ಒತ್ತಿ ಮಾತನಾಡಿ','ನಾನು ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?','ಭಾಷೆ','ಬ್ಯಾಟರಿ']),
+  AppLang('ml','മലയാളം','Malayalam','ml_IN','ml-IN','ml-IN-SobhanaNeural','ml-IN-MidhunNeural','ഹലോ അലി, ഞാൻ നിങ്ങളുടെ ദോസ്താണ്',['ഹോം','സ്കാൻ','ഓർമ്മകൾ','ചാറ്റ്','ക്രമീകരണങ്ങൾ','സംഗീതം','പഠനം','ജേണൽ','കാലാവസ്ഥ','ഇന്ന്','മാനസികാവസ്ഥ','കേൾക്കുന്നു…','സംസാരിക്കുന്നു…','ചിന്തിക്കുന്നു…','മൈക്ക് അമർത്തി സംസാരിക്കുക','ഞാൻ എങ്ങനെ സഹായിക്കാം?','ഭാഷ','ബാറ്ററി']),
+  AppLang('ne','नेपाली','Nepali','ne_NP','ne-NP','ne-NP-HemkalaNeural','ne-NP-SagarNeural','नमस्ते अली, म तपाईंको दोस्त हुँ',['गृह','स्क्यान','सम्झनाहरू','च्याट','सेटिङहरू','संगीत','अध्ययन','जर्नल','मौसम','आज','मूड','सुन्दैछु…','बोल्दैछु…','सोच्दैछु…','माइक थिचेर बोल्नुहोस्','म कसरी मद्दत गर्न सक्छु?','भाषा','ब्याट्री']),
+  AppLang('uz',"O'zbek",'Uzbek','uz_UZ','uz-UZ','uz-UZ-MadinaNeural','uz-UZ-SardorNeural',"Salom Ali, men sizning Dostingizman",['Bosh sahifa','Skaner','Xotiralar','Chat','Sozlamalar','Musiqa',"O'qish",'Jurnal','Ob-havo','Bugun','Kayfiyat','Tinglayapman…','Gapirayapman…',"O'ylayapman…",'Mikrofonni bosib gapiring','Qanday yordam bera olaman?','Til','Batareya']),
+  AppLang('kk','Қазақша','Kazakh','kk_KZ','kk-KZ','kk-KZ-AigulNeural','kk-KZ-DauletNeural','Сәлем Али, мен сенің Достыммын',['Басты бет','Сканерлеу','Естеліктер','Чат','Параметрлер','Музыка','Оқу','Күнделік','Ауа райы','Бүгін','Көңіл-күй','Тыңдап тұрмын…','Сөйлеп тұрмын…','Ойланып тұрмын…','Микрофонды басып сөйлеңіз','Қалай көмектесе аламын?','Тіл','Батарея']),
+];
+
+AppLang _langByCode(String code) =>
+    _langs.firstWhere((l) => l.code == code, orElse: () => _langs.first);
+
+/// زبان بدلتے ہی مرکزی اسکرین بھی بدل جائے۔
+final _langNotifier = ValueNotifier<String>('ur');
+
+Future<AppLang> _currentLang() async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    return _langByCode(_prefsString(p, 'app_language', 'ur'));
+  } catch (_) {
+    return _langs.first;
   }
 }
 
@@ -180,7 +252,7 @@ Future<OnlineVoiceResult> _speakTranslateOnline(
             'ie': 'UTF-8',
             'client': 'tw-ob',
             'q': part,
-            'tl': 'ur',
+            'tl': (await _currentLang()).code == 'zh' ? 'zh-CN' : (await _currentLang()).code,
           });
           final res = await http
               .get(
@@ -228,13 +300,13 @@ const _geminiTtsModels = [
 ];
 
 /// ہر پسند کے لیے الگ Gemini آواز اور لہجہ، تاکہ تینوں سننے میں الگ لگیں۔
-({String voice, String style, double rate}) _geminiVoiceFor(String name) {
+({String voice, String style, double rate}) _geminiVoiceFor(String name, [String langName = 'Pakistani Urdu']) {
   switch (name) {
     case 'مردانہ آواز':
       return (
         voice: 'Orus',
         style:
-            'Speak in clear, natural Pakistani Urdu pronunciation with a '
+            'Speak in clear, natural $langName pronunciation with a '
             'warm, confident adult male tone and a calm, slightly slow pace. '
             'If the text is Roman Urdu, pronounce it as Urdu words, not as '
             'English spelling. Read only the supplied text.',
@@ -244,7 +316,7 @@ const _geminiTtsModels = [
       return (
         voice: 'Kore',
         style:
-            'Speak in clear, natural Pakistani Urdu pronunciation with a '
+            'Speak in clear, natural $langName pronunciation with a '
             'friendly, balanced tone and normal pace. If the text is Roman '
             'Urdu, pronounce it as Urdu words, not as English spelling. '
             'Read only the supplied text.',
@@ -255,9 +327,9 @@ const _geminiTtsModels = [
       return (
         voice: 'Aoede',
         style:
-            'Speak in clear, natural Pakistani Urdu pronunciation with a '
+            'Speak in clear, natural $langName pronunciation with a '
             'soft, warm, gentle and beautiful tone at a relaxed pace. '
-            'Pronounce every Urdu word correctly. If the text is Roman Urdu, '
+            'Pronounce every word correctly. If the text is Roman Urdu, '
             'pronounce it as Urdu words, not as English spelling. '
             'Read only the supplied text.',
         rate: 1.0,
@@ -365,7 +437,7 @@ Future<OnlineVoiceResult> _speakGeminiOnline(
 }) async {
   final prefs = await SharedPreferences.getInstance();
   final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
-  final choice = _geminiVoiceFor(name);
+  final choice = _geminiVoiceFor(name, (await _currentLang()).english);
   final chunks = _voiceChunks(text, 1500);
   if (chunks.isEmpty) {
     return const OnlineVoiceResult(false, 'متن خالی تھا');
@@ -855,8 +927,8 @@ Future<(Uint8List?, String)> _edgeFetchAudio(
   String part,
   String voice,
   String pitch,
-  String rate,
-) async {
+  String rate, [
+  String locale = 'ur-PK']) async {
   io.WebSocket? ws;
   try {
     final url =
@@ -890,7 +962,7 @@ Future<(Uint8List?, String)> _edgeFetchAudio(
     );
     final ssml =
         "<speak version='1.0' "
-        "xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ur-PK'>"
+        "xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='$locale'>"
         "<voice name='$voice'>"
         "<prosody pitch='$pitch' rate='$rate' volume='+0%'>"
         '${_edgeXmlEscape(part)}'
@@ -941,18 +1013,20 @@ Future<OnlineVoiceResult> _speakEdgeOnline(
 }) async {
   final prefs = await SharedPreferences.getInstance();
   final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
-  // نرم = عظمیٰ (زنانہ، ہلکی اونچائی)، مردانہ = اسد، عام = عظمیٰ عام لہجہ۔
+  final lang = await _currentLang();
+  // نرم = زنانہ ہلکی، مردانہ = مردانہ آواز، عام = زنانہ عام لہجہ۔
+  // ہر زبان کی اپنی Microsoft neural آواز استعمال ہوگی۔
   final (voice, pitch, rate) = switch (name) {
-    'مردانہ آواز' => ('ur-PK-AsadNeural', '-5Hz', '-5%'),
-    'عام آواز' => ('ur-PK-UzmaNeural', '+0Hz', '+0%'),
-    _ => ('ur-PK-UzmaNeural', '+8Hz', '-3%'),
+    'مردانہ آواز' => (lang.male, '-5Hz', '-5%'),
+    'عام آواز' => (lang.female, '+0Hz', '+0%'),
+    _ => (lang.female, '+8Hz', '-3%'),
   };
   final chunks = _voiceChunks(text, 700);
   if (chunks.isEmpty) {
     return const OnlineVoiceResult(false, 'متن خالی تھا');
   }
   for (final chunk in chunks) {
-    final (audio, error) = await _edgeFetchAudio(chunk, voice, pitch, rate);
+    final (audio, error) = await _edgeFetchAudio(chunk, voice, pitch, rate, lang.tts);
     if (audio == null) return OnlineVoiceResult(false, error);
     try {
       await player.stop();
@@ -968,7 +1042,7 @@ Future<OnlineVoiceResult> _speakEdgeOnline(
       );
     }
   }
-  return const OnlineVoiceResult(true, 'خوبصورت اردو آواز چل رہی ہے');
+  return OnlineVoiceResult(true, 'خوبصورت آواز چل رہی ہے (${lang.native})');
 }
 
 /// اطلاع دن میں ایک بار ہی دکھائیں، بار بار چیٹ میں نہ آئے۔
@@ -1072,8 +1146,9 @@ Future<void> _applyTtsVoice(
   }
   final name = preset ?? _prefsString(p, 'voice_name', 'نرم آواز');
   final values = _voicePresets[name] ?? _voicePresets['نرم آواز']!;
+  final lang = await _currentLang();
   try {
-    await tts.setLanguage('ur-PK');
+    await tts.setLanguage(lang.tts);
     await tts.setVolume(1.0);
     // فون میں اردو آواز موجود ہو تو پسند کے مطابق چننے کی کوشش کریں۔
     try {
@@ -1082,7 +1157,7 @@ Future<void> _applyTtsVoice(
         final urduVoices = voices.where((v) {
           if (v is! Map) return false;
           final locale = '${v['locale'] ?? ''}'.toLowerCase();
-          return locale.startsWith('ur');
+          return locale.startsWith(lang.tts.split('-').first);
         }).toList();
         Map? chosen;
         for (final v in urduVoices) {
@@ -1237,7 +1312,7 @@ class _SplashPageState extends State<SplashPage>
             ),
             const SizedBox(height: 6),
             const Text(
-              'Your AI Assistant · v3.3.4',
+              'Your AI Assistant · v3.4.0',
               style: TextStyle(fontSize: 18, color: Colors.white70),
             ),
             const SizedBox(height: 44),
@@ -1824,11 +1899,15 @@ class _HomePageState extends State<HomePage>
       _ready = false;
     }
     try {
+      final lang = await _currentLang();
+      _langNotifier.value = lang.code;
+      _locale = lang.stt;
       final locales = await _stt.locales();
-      if (!locales.any((l) => l.localeId.startsWith('ur'))) {
-        _locale = 'en_US';
+      if (!locales.any((l) => l.localeId.startsWith(lang.code))) {
+        _locale = lang.code == 'ur' ? 'en_US' : lang.stt;
       }
     } catch (_) {}
+    _loadDashboard();
     try {
       await _applyVoice();
       _tts.setStartHandler(() {
@@ -1845,13 +1924,17 @@ class _HomePageState extends State<HomePage>
       final prefs = await SharedPreferences.getInstance();
       userName = _prefsString(prefs, 'user_name', 'Ali');
       assistantName = _prefsString(prefs, 'assistant_name', 'Dost');
+      _userName = userName;
+      _assistantName = assistantName;
     } catch (_) {}
     try {
-      await _say(
-        'السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
-        'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
-        'میں بتاؤں گا اس میں کیا ہے۔',
-      );
+      final lang = await _currentLang();
+      await _say(lang.code == 'ur'
+          ? 'السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
+              'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
+              'میں بتاؤں گا اس میں کیا ہے۔'
+          : '${lang.sample}. ${lang.t('howHelp')}');
+    }
     } catch (_) {
       if (mounted) {
         _add(
@@ -1994,12 +2077,15 @@ class _HomePageState extends State<HomePage>
       return;
     }
 
-    final reply = await Brain.answer(raw);
-    if (reply != null) {
-      await _say(reply);
-      return;
-    }
     final key = await _key();
+    final lang = await _currentLang();
+    if (lang.code == 'ur' || key.isEmpty) {
+      final reply = await Brain.answer(raw);
+      if (reply != null) {
+        await _say(reply);
+        return;
+      }
+    }
     if (key.isNotEmpty) {
       setState(() => _thinking = true);
       _add('سوچ رہا ہوں…', false);
@@ -2074,152 +2160,648 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: _green,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Dost — Your AI Assistant',
-          style: TextStyle(fontWeight: FontWeight.bold),
+  // ===== نیا انٹرفیس: ڈیش بورڈ، نیچے نیویگیشن، سائیڈ مینو =====
+  int _tab = 0;
+  String _userName = 'Ali';
+  String _assistantName = 'Dost';
+  String _battery = '--';
+  String _weather = '—';
+  String _weatherCity = '';
+  final _chatCtrl = TextEditingController();
+
+  AppLang get _lang => _langByCode(_langNotifier.value);
+
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (_lang.code == 'ur') {
+      if (h < 12) return 'صبح بخیر،';
+      if (h < 17) return 'دوپہر بخیر،';
+      if (h < 20) return 'شام بخیر،';
+      return 'شب بخیر،';
+    }
+    if (h < 12) return 'Good morning,';
+    if (h < 17) return 'Good afternoon,';
+    if (h < 20) return 'Good evening,';
+    return 'Good night,';
+  }
+
+  Future<void> _loadDashboard() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _userName = _prefsString(prefs, 'user_name', 'Ali');
+      _assistantName = _prefsString(prefs, 'assistant_name', 'Dost');
+      _weatherCity = _prefsString(prefs, 'weather_city', '');
+      _langNotifier.value = _prefsString(prefs, 'app_language', 'ur');
+      _locale = _lang.stt;
+    } catch (_) {}
+    // بیٹری: فون کی اپنی معلومات، کوئی اجازت نہیں چاہیے۔
+    for (final path in [
+      '/sys/class/power_supply/battery/capacity',
+      '/sys/class/power_supply/BAT0/capacity',
+    ]) {
+      try {
+        final v = (await io.File(path).readAsString()).trim();
+        if (v.isNotEmpty) {
+          _battery = '$v%';
+          break;
+        }
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+    if (_weatherCity.isNotEmpty) _fetchWeather(_weatherCity);
+  }
+
+  /// موسم: Open-Meteo مفت سروس، key نہیں چاہیے۔
+  /// جگہ کی اجازت زبردستی نہیں؛ علی خود شہر کا نام لکھے گا۔
+  Future<void> _fetchWeather(String city) async {
+    try {
+      final geo = await http
+          .get(Uri.parse(
+              'https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeComponent(city)}&count=1'))
+          .timeout(const Duration(seconds: 20));
+      final results = (jsonDecode(geo.body)['results'] as List?) ?? [];
+      if (results.isEmpty) return;
+      final lat = results.first['latitude'];
+      final lon = results.first['longitude'];
+      final res = await http
+          .get(Uri.parse(
+              'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code'))
+          .timeout(const Duration(seconds: 20));
+      final cur = jsonDecode(res.body)['current'] as Map;
+      final temp = (cur['temperature_2m'] as num).round();
+      final code = (cur['weather_code'] as num).toInt();
+      final icon = code == 0
+          ? '☀️'
+          : code <= 3
+              ? '⛅'
+              : code <= 48
+                  ? '🌫️'
+                  : code <= 67
+                      ? '🌧️'
+                      : code <= 77
+                          ? '❄️'
+                          : '⛈️';
+      if (mounted) setState(() => _weather = '$icon $temp°');
+    } catch (_) {
+      // موسم نہ آئے تو کارڈ خالی رہے گا، ایپ چلتی رہے گی۔
+    }
+  }
+
+  Future<void> _chooseCity() async {
+    final ctrl = TextEditingController(text: _weatherCity);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اپنا شہر لکھیں'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            hintText: 'مثلاً Lahore',
+            border: OutlineInputBorder(),
+          ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.note_alt_outlined),
-            tooltip: 'نوٹس اور یاد دہانیاں',
-            onPressed: () => _open(const NotesPage()),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: 'سیٹنگز',
-            onPressed: () => _open(const SettingsPage()),
-          ),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('نہیں')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('محفوظ کریں')),
         ],
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A1B45), _bg],
+    );
+    if (ok == true && ctrl.text.trim().isNotEmpty) {
+      _weatherCity = ctrl.text.trim();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('weather_city', _weatherCity);
+      if (mounted) setState(() => _weather = '…');
+      _fetchWeather(_weatherCity);
+    }
+  }
+
+  Widget _orb() {
+    final active = _listening || _speaking || _thinking;
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (_, child) {
+        final scale = active ? 1 + _pulse.value * 0.06 : 1.0;
+        return Transform.scale(scale: scale, child: child);
+      },
+      child: GestureDetector(
+        onTap: _toggleListen,
+        child: Container(
+          width: 230,
+          height: 230,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(colors: [
+              _listening ? const Color(0xFF7F1D2D) : const Color(0xFF12306E),
+              _bg,
+            ]),
+            border: Border.all(
+                color: _listening ? Colors.redAccent : _green2, width: 3),
+            boxShadow: [
+              BoxShadow(
+                  color: (_listening ? Colors.red : _green2)
+                      .withOpacity(active ? 0.65 : 0.35),
+                  blurRadius: active ? 46 : 26,
+                  spreadRadius: 2),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('AI ASSISTANT',
+                  style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 3,
+                      color: Colors.white54)),
+              const SizedBox(height: 6),
+              ShaderMask(
+                shaderCallback: (r) => const LinearGradient(
+                        colors: [_green2, _purple, Color(0xFFEC4899)])
+                    .createShader(r),
+                child: Text(_assistantName,
+                    style: const TextStyle(
+                        fontSize: 46,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(13, (i) {
+                  final h = active
+                      ? 8.0 + ((i * 7) % 18) * (0.5 + _pulse.value)
+                      : 6.0 + (i % 3) * 3;
+                  return Container(
+                    width: 3,
+                    height: h,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                        color: _green2,
+                        borderRadius: BorderRadius.circular(2)),
+                  );
+                }),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _thinking
+                    ? _lang.t('thinking')
+                    : _listening
+                        ? _lang.t('listening')
+                        : _speaking
+                            ? _lang.t('speaking')
+                            : _lang.t('howHelp'),
+                style: const TextStyle(
+                    fontSize: 13, letterSpacing: 1, color: Colors.white70),
+              ),
+            ],
           ),
         ),
-        child: Column(
+      ),
+    );
+  }
+
+  Widget _quickBtn(IconData icon, String label, VoidCallback onTap) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: OutlinedButton.icon(
+          onPressed: onTap,
+          icon: Icon(icon, size: 18, color: Colors.white),
+          label: Text(label,
+              style: const TextStyle(fontSize: 14, color: Colors.white)),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: _card,
+            side: BorderSide(color: _green2.withOpacity(0.5)),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoCard(String title, String big, String small,
+      {VoidCallback? onTap}) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _card,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _green2.withOpacity(0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style:
+                        const TextStyle(fontSize: 13, color: Colors.white60)),
+                const SizedBox(height: 6),
+                Text(big,
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.bold)),
+                Text(small,
+                    style:
+                        const TextStyle(fontSize: 12, color: Colors.white60)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _homeTab() {
+    final now = DateTime.now();
+    const daysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const monthsEn = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: ListView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.all(14),
-                itemCount: _msgs.length,
-                itemBuilder: (_, i) {
-                  final m = _msgs[i];
-                  return Align(
-                    alignment: m.mine
-                        ? Alignment.centerLeft
-                        : Alignment.centerRight,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 5),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.82,
-                      ),
-                      decoration: BoxDecoration(
-                        color: m.mine ? _gold : _card,
-                        borderRadius: BorderRadius.circular(18),
-                        border: m.mine
-                            ? null
-                            : Border.all(color: _green2.withOpacity(0.5)),
-                      ),
-                      child: Text(
-                        m.text,
-                        style: TextStyle(
-                          fontSize: 17,
-                          height: 1.7,
-                          color: m.mine ? Colors.black : Colors.white,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (_listening || _thinking)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  _thinking
-                      ? 'دوست سوچ رہا ہے…'
-                      : (_partial.isEmpty ? 'سن رہا ہوں… بولیں علی' : _partial),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17, color: _gold),
-                ),
-              ),
-            const SizedBox(height: 6),
-            // فوری بٹن
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _chip('😄 لطیفہ', () => _handle('لطیفہ سناؤ')),
-                  _chip('📖 آیت', () => _handle('آیت سناؤ')),
-                  _chip('🕐 وقت', () => _handle('وقت کیا ہے')),
-                  _chip('📷 کیمرہ', () => _pickImage(ImageSource.camera)),
-                  _chip('🖼️ گیلری', () => _pickImage(ImageSource.gallery)),
-                  _chip('📝 نوٹس', () => _open(const NotesPage())),
+                  Text(_greeting,
+                      style: const TextStyle(
+                          fontSize: 19, color: Colors.white70)),
+                  Text(_userName,
+                      style: const TextStyle(
+                          fontSize: 38, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(
+                      _listening
+                          ? '✨ ${_lang.t('listening')}'
+                          : '✨ ${_assistantName} · v3.4.0',
+                      style: const TextStyle(color: _green2, fontSize: 15)),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            AnimatedBuilder(
-              animation: _pulse,
-              builder: (_, child) {
-                final active = _listening || _speaking || _thinking;
-                final scale = active ? 1 + _pulse.value * 0.12 : 1.0;
-                return Transform.scale(scale: scale, child: child);
-              },
-              child: GestureDetector(
-                onTap: _toggleListen,
-                child: Container(
-                  width: 112,
-                  height: 112,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: _listening
-                          ? [Colors.red.shade400, Colors.red.shade700]
-                          : [_green2, _purple],
-                    ),
-                    border: Border.all(color: _gold, width: 4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _green2.withOpacity(0.55),
-                        blurRadius: 26,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    _listening ? Icons.stop : Icons.mic,
-                    size: 56,
-                    color: Colors.white,
-                  ),
-                ),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: _card,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _green2.withOpacity(0.4)),
+              ),
+              child: Column(
+                children: [
+                  Text('🔋 $_battery',
+                      style: const TextStyle(
+                          fontSize: 19, fontWeight: FontWeight.bold)),
+                  Text(_lang.t('battery'),
+                      style: const TextStyle(
+                          fontSize: 12, color: Colors.white60)),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              _listening
-                  ? 'روکنے کے لیے دوبارہ دبائیں'
-                  : _speaking
-                  ? 'دوست بول رہا ہے…'
-                  : 'مائیک دبا کر بولیں',
-              style: const TextStyle(fontSize: 15, color: Colors.white70),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Center(child: _orb()),
+        const SizedBox(height: 14),
+        if (_partial.isNotEmpty)
+          Text(_partial,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, color: _gold)),
+        if (_msgs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(_msgs.last.text,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 16, height: 1.7, color: Colors.white)),
+          ),
+        const SizedBox(height: 10),
+        Row(children: [
+          _quickBtn(Icons.music_note, _lang.t('music'), () async {
+            await launchUrl(Uri.parse('https://music.youtube.com'),
+                mode: LaunchMode.externalApplication);
+          }),
+          _quickBtn(Icons.school, _lang.t('study'),
+              () => _handle('آیت سناؤ')),
+          _quickBtn(Icons.edit_note, _lang.t('journal'),
+              () => _open(const NotesPage())),
+        ]),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _infoCard('☁️ ${_lang.t('weather')}', _weather,
+                _weatherCity.isEmpty ? 'شہر چنیں' : _weatherCity,
+                onTap: _chooseCity),
+            _infoCard('📅 ${_lang.t('today')}', '${now.day}',
+                '${daysEn[now.weekday - 1]}, ${monthsEn[now.month - 1]}'),
+            _infoCard('💙 ${_lang.t('mood')}', _lang.t('settings') == 'سیٹنگز' ? 'مددگار' : 'Assistant',
+                _lang.native,
+                onTap: () => _open(const SettingsPage())),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            _chip('😄 لطیفہ', () => _handle('لطیفہ سناؤ')),
+            _chip('📖 آیت', () => _handle('آیت سناؤ')),
+            _chip('🕐 وقت', () => _handle('وقت کیا ہے')),
+            _chip('📷 کیمرہ', () => _pickImage(ImageSource.camera)),
+            _chip('🖼️ گیلری', () => _pickImage(ImageSource.gallery)),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _scanTab() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Text(_lang.t('scan'),
+            style:
+                const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text(
+            'تصویر دکھائیں، دوست دیکھ کر بتائے گا اس میں کیا ہے۔ '
+            'لکھائی ہو تو پڑھ کر بھی سنائے گا۔',
+            style: TextStyle(fontSize: 16, height: 1.8, color: Colors.white70)),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: () => _pickImage(ImageSource.camera),
+          icon: const Icon(Icons.photo_camera),
+          label: const Text('کیمرہ', style: TextStyle(fontSize: 18)),
+          style: FilledButton.styleFrom(
+              backgroundColor: _green2,
+              padding: const EdgeInsets.symmetric(vertical: 18)),
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: () => _pickImage(ImageSource.gallery),
+          icon: const Icon(Icons.photo_library),
+          label: const Text('گیلری سے تصویر', style: TextStyle(fontSize: 18)),
+          style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 18)),
+        ),
+        if (_msgs.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text(_msgs.last.text,
+              style: const TextStyle(fontSize: 17, height: 1.8)),
+        ],
+      ],
+    );
+  }
+
+  Widget _chatTab() {
+    return Column(
+      children: [
+        Expanded(
+          child: ListView.builder(
+            controller: _scroll,
+            padding: const EdgeInsets.all(14),
+            itemCount: _msgs.length,
+            itemBuilder: (_, i) {
+              final m = _msgs[i];
+              return Align(
+                alignment:
+                    m.mine ? Alignment.centerLeft : Alignment.centerRight,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  constraints: BoxConstraints(
+                      maxWidth: MediaQuery.of(context).size.width * 0.82),
+                  decoration: BoxDecoration(
+                    color: m.mine ? _gold : _card,
+                    borderRadius: BorderRadius.circular(18),
+                    border: m.mine
+                        ? null
+                        : Border.all(color: _green2.withOpacity(0.5)),
+                  ),
+                  child: Text(m.text,
+                      style: TextStyle(
+                          fontSize: 17,
+                          height: 1.7,
+                          color: m.mine ? Colors.black : Colors.white)),
+                ),
+              );
+            },
+          ),
+        ),
+        if (_listening || _thinking)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+                _thinking
+                    ? _lang.t('thinking')
+                    : (_partial.isEmpty ? _lang.t('listening') : _partial),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, color: _gold)),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _chatCtrl,
+                  decoration: InputDecoration(
+                    hintText: '${_lang.t('chat')}…',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28)),
+                    filled: true,
+                    fillColor: _card,
+                  ),
+                  onSubmitted: (v) {
+                    if (v.trim().isEmpty) return;
+                    _chatCtrl.clear();
+                    _handle(v.trim());
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () {
+                  final v = _chatCtrl.text.trim();
+                  if (v.isEmpty) return;
+                  _chatCtrl.clear();
+                  _handle(v);
+                },
+                style: FilledButton.styleFrom(
+                    backgroundColor: _green2,
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(16)),
+                child: const Icon(Icons.send),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _drawerItem(IconData icon, String label, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: ListTile(
+        leading: Icon(icon, color: _green2),
+        title: Text(label, style: const TextStyle(fontSize: 17)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        tileColor: _card,
+        onTap: onTap,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: _langNotifier,
+      builder: (context, code, _) {
+        final lang = _langByCode(code);
+        return Directionality(
+          textDirection: lang.rtl ? TextDirection.rtl : TextDirection.ltr,
+          child: Scaffold(
+            appBar: AppBar(
+              backgroundColor: _bg,
+              foregroundColor: Colors.white,
+              title: Text(_assistantName,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.language),
+                  tooltip: lang.t('language'),
+                  onPressed: () => _open(const SettingsPage()),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.settings),
+                  tooltip: lang.t('settings'),
+                  onPressed: () => _open(const SettingsPage()),
+                ),
+              ],
             ),
-            const SizedBox(height: 18),
+            drawer: Drawer(
+              backgroundColor: _bg,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  const SizedBox(height: 48),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_assistantName,
+                            style: const TextStyle(
+                                fontSize: 30, fontWeight: FontWeight.bold)),
+                        const Text('علی کا مددگار · v3.4.0',
+                            style: TextStyle(color: Colors.white60)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _drawerItem(Icons.home, lang.t('home'), () {
+                    Navigator.pop(context);
+                    setState(() => _tab = 0);
+                  }),
+                  _drawerItem(Icons.center_focus_strong, lang.t('scan'), () {
+                    Navigator.pop(context);
+                    setState(() => _tab = 1);
+                  }),
+                  _drawerItem(Icons.psychology, lang.t('memories'), () {
+                    Navigator.pop(context);
+                    setState(() => _tab = 3);
+                  }),
+                  _drawerItem(Icons.chat_bubble_outline, lang.t('chat'), () {
+                    Navigator.pop(context);
+                    setState(() => _tab = 4);
+                  }),
+                  _drawerItem(Icons.language,
+                      '${lang.t('language')}: ${lang.native}', () {
+                    Navigator.pop(context);
+                    _open(const SettingsPage());
+                  }),
+                  _drawerItem(Icons.settings, lang.t('settings'), () {
+                    Navigator.pop(context);
+                    _open(const SettingsPage());
+                  }),
+                ],
+              ),
+            ),
+            body: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF0A1B45), _bg],
+                ),
+              ),
+              child: _tab == 0
+                  ? _homeTab()
+                  : _tab == 1
+                      ? _scanTab()
+                      : _tab == 3
+                          ? const NotesPage()
+                          : _chatTab(),
+            ),
+            floatingActionButton: FloatingActionButton(
+              onPressed: _toggleListen,
+              backgroundColor: _listening ? Colors.red : _green2,
+              child: Icon(_listening ? Icons.stop : Icons.mic,
+                  color: Colors.white, size: 30),
+            ),
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.centerDocked,
+            bottomNavigationBar: BottomAppBar(
+              color: const Color(0xFF08122B),
+              shape: const CircularNotchedRectangle(),
+              notchMargin: 8,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _navBtn(Icons.home, lang.t('home'), 0),
+                  _navBtn(Icons.center_focus_strong, lang.t('scan'), 1),
+                  const SizedBox(width: 56),
+                  _navBtn(Icons.psychology, lang.t('memories'), 3),
+                  _navBtn(Icons.chat_bubble_outline, lang.t('chat'), 4),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _navBtn(IconData icon, String label, int tab) {
+    final selected = _tab == tab;
+    return InkWell(
+      onTap: () => setState(() => _tab = tab),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: selected ? _green2 : Colors.white54),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: selected ? _green2 : Colors.white54)),
           ],
         ),
       ),
@@ -2238,6 +2820,7 @@ class _HomePageState extends State<HomePage>
     );
   }
 }
+
 
 /// نوٹس اور یاد دہانیاں — فون میں محفوظ، مفت۔
 class NotesPage extends StatefulWidget {
@@ -2419,6 +3002,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String _voiceName = 'نرم آواز';
   bool _onlineVoice = true;
   bool _bgService = false;
+  String _langCode = 'ur';
   String _voiceStatus = '';
   final _player = AudioPlayer();
 
@@ -2441,6 +3025,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _ctrl.text = _prefsString(p, 'gemini_key', '');
         _onlineVoice = _prefsBool(p, 'online_voice', true);
         _bgService = _prefsBool(p, 'bg_service', false);
+        _langCode = _prefsString(p, 'app_language', 'ur');
         _pitch = _prefsDouble(p, 'voice_pitch', 1.35);
         _rate = _prefsDouble(p, 'voice_rate', 0.42);
         final saved = _prefsString(p, 'voice_name', 'نرم آواز');
@@ -2471,7 +3056,7 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() => _voiceStatus = '⏳ آن لائن آواز لا رہا ہوں…');
       }
       final result = await _speakOnline(
-        'السلام علیکم علی، میں آپ کا دوست ہوں',
+        _langByCode(_langCode).sample,
         _player,
         preset: _voiceName,
         forTest: true,
@@ -2490,7 +3075,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _voiceStatus = 'فون والی آواز چل رہی ہے ($_voiceName)');
     }
     await _applyTtsVoice(_tts, preset: _voiceName, pitch: _pitch, rate: _rate);
-    await _tts.speak('السلام علیکم علی، میں آپ کا دوست ہوں');
+    await _tts.speak(_langByCode(_langCode).sample);
   }
 
   Future<void> _setBackground(bool on) async {
@@ -2526,6 +3111,43 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _chooseLanguage() async {
+    final chosen = await showDialog<AppLang>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('🌍 زبان چنیں'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: _langs.length,
+            itemBuilder: (_, i) {
+              final l = _langs[i];
+              return ListTile(
+                leading: Icon(
+                  l.code == _langCode
+                      ? Icons.check_circle
+                      : Icons.circle_outlined,
+                  color: l.code == _langCode ? _gold : Colors.white38,
+                ),
+                title: Text(l.native,
+                    style: const TextStyle(fontSize: 18)),
+                subtitle: Text(l.english),
+                onTap: () => Navigator.pop(ctx, l),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('app_language', chosen.code);
+    _langNotifier.value = chosen.code;
+    if (mounted) setState(() => _langCode = chosen.code);
+    await _testVoice();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -2537,6 +3159,32 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
+          const Text(
+            '🌍 زبان چنیں (32 زبانیں)',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: _gold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'زبان بدلنے سے انٹرفیس، سننا، بولنا اور Gemini کا جواب '
+            'اسی زبان میں ہو جائے گا۔ پسند فون میں محفوظ رہے گی۔',
+            style: TextStyle(fontSize: 16, height: 1.9),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _chooseLanguage,
+            icon: const Icon(Icons.language, color: _gold),
+            label: Text(
+              '${_langByCode(_langCode).native} · ${_langByCode(_langCode).english}',
+              style: const TextStyle(fontSize: 17),
+            ),
+            style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16)),
+          ),
+          const SizedBox(height: 30),
           const Text(
             '🔑 ذہین جواب، کیمرہ نظر اور خوبصورت آواز (اختیاری، بالکل مفت)',
             style: TextStyle(
@@ -3024,10 +3672,13 @@ class Brain {
     'gemini-2.5-flash',
     'gemini-2.0-flash',
   ];
-  static const _persona =
-      'آپ "دوست" ہیں، علی کے آواز والے مددگار۔ ہمیشہ اردو رسم الخط میں، '
-      'مختصر (دو تین جملے) اور پیار بھرے انداز میں جواب دیں، علی کہہ کر بلائیں۔ '
-      'جواب بول کر سنایا جائے گا، اس لیے نشانات اور فہرستیں نہ لکھیں۔';
+  static Future<String> _persona() async {
+    final lang = await _currentLang();
+    return "You are Dost, the voice assistant of Ali. Always reply in "
+        '${lang.english} (${lang.native}), briefly (two or three sentences), '
+        'warmly, addressing him as Ali. The reply will be spoken aloud, '
+        'so do not use markdown, symbols or lists.';
+  }
 
   /// نتیجہ: جواب یا اصل وجہ اردو میں۔ key کبھی لاگ نہیں ہوتی۔
   static Future<({String? text, String? error})> _geminiCall(
@@ -3049,7 +3700,7 @@ class Brain {
               body: jsonEncode({
                 'systemInstruction': {
                   'parts': [
-                    {'text': _persona},
+                    {'text': await _persona()},
                   ],
                 },
                 'contents': contents,
@@ -3158,8 +3809,8 @@ class Brain {
         'parts': [
           {
             'text':
-                'اس تصویر میں کیا ہے؟ علی کو اردو میں آسان الفاظ میں بتائیں، '
-                'اگر کوئی لکھائی ہو تو وہ بھی پڑھ کر سنائیں۔',
+                'What is in this image? Tell Ali in simple words, and read '
+                'any writing in it aloud. Reply in the selected language.',
           },
           {
             'inlineData': {'mimeType': mime, 'data': base64Image},
