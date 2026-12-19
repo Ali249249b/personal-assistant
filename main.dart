@@ -1934,7 +1934,6 @@ class _HomePageState extends State<HomePage>
               'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
               'میں بتاؤں گا اس میں کیا ہے۔'
           : '${lang.sample}. ${lang.t('howHelp')}');
-    }
     } catch (_) {
       if (mounted) {
         _add(
