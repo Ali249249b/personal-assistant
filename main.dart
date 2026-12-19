@@ -1,4 +1,4 @@
-// دوست v3.3 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.3.1 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
@@ -57,13 +57,30 @@ void _onBackgroundStart(ServiceInstance service) async {
   });
 }
 
+/// آن لائن آواز کا نتیجہ — ناکامی خاموش نہیں رہے گی، وجہ اسکرین پر نظر آئے گی۔
+class OnlineVoiceResult {
+  final bool ok;
+  final String message;
+  const OnlineVoiceResult(this.ok, this.message);
+}
+
 /// آن لائن خوبصورت اردو آواز (مفت، بغیر key)۔
 /// صرف جواب کا متن آواز بننے کے لیے Google کو جاتا ہے۔
-Future<bool> _speakOnline(String text, AudioPlayer player) async {
+/// تینوں آوازوں کا فرق آن لائن بھی رہے: نرم تیز/ہلکی، مردانہ آہستہ/بھاری، عام درمیانی۔
+Future<OnlineVoiceResult> _speakOnline(String text, AudioPlayer player,
+    {String? preset}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final name = preset ?? prefs.getString('voice_name') ?? 'نرم آواز';
+  final playbackRate = name == 'نرم آواز'
+      ? 1.18
+      : name == 'مردانہ آواز'
+          ? 0.82
+          : 1.0;
   try {
     final clean = text.replaceAll(RegExp(r'[#*_`]'), ' ').trim();
-    if (clean.isEmpty) return false;
-    // لمبا متن چھوٹے حصوں میں بانٹیں۔
+    if (clean.isEmpty) {
+      return const OnlineVoiceResult(false, 'متن خالی تھا');
+    }
     final parts = <String>[];
     var rest = clean;
     while (rest.length > 180) {
@@ -75,23 +92,46 @@ Future<bool> _speakOnline(String text, AudioPlayer player) async {
     }
     if (rest.isNotEmpty) parts.add(rest);
     for (final part in parts) {
-      final uri = Uri.https('translate.google.com', '/translate_tts', {
-        'ie': 'UTF-8',
-        'client': 'tw-ob',
-        'q': part,
-        'tl': 'ur',
-      });
-      final res = await http
-          .get(uri, headers: {'User-Agent': 'Mozilla/5.0'})
-          .timeout(const Duration(seconds: 15));
-      if (res.statusCode != 200 || res.bodyBytes.length < 1000) return false;
+      List<int>? audio;
+      String lastError = 'انٹرنیٹ سے جواب نہیں آیا';
+      // دو راستے آزمائیں: پہلا نہ چلے تو دوسرا خود آزمایا جائے گا۔
+      for (final host in ['translate.google.com', 'translate.googleapis.com']) {
+        try {
+          final uri = Uri.https(host, '/translate_tts', {
+            'ie': 'UTF-8',
+            'client': 'tw-ob',
+            'q': part,
+            'tl': 'ur',
+          });
+          final res = await http.get(uri, headers: {
+            'User-Agent':
+                'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 '
+                    '(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+            'Referer': 'https://translate.google.com/',
+            'Accept': 'audio/mpeg,*/*',
+          }).timeout(const Duration(seconds: 25));
+          if (res.statusCode == 200 && res.bodyBytes.length >= 1000) {
+            audio = res.bodyBytes;
+            break;
+          }
+          lastError = 'آن لائن آواز کا جواب ${res.statusCode} آیا';
+        } catch (e) {
+          lastError = 'انٹرنیٹ سست یا بند لگ رہا ہے';
+        }
+      }
+      if (audio == null) return OnlineVoiceResult(false, lastError);
+      await player.stop();
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setVolume(1.0);
       final done = player.onPlayerComplete.first;
-      await player.play(BytesSource(res.bodyBytes));
-      await done.timeout(const Duration(seconds: 60));
+      await player.play(BytesSource(audio));
+      await player.setPlaybackRate(playbackRate);
+      await done.timeout(const Duration(seconds: 90));
     }
-    return true;
-  } catch (_) {
-    return false;
+    return const OnlineVoiceResult(true, 'آن لائن خوبصورت آواز چل رہی ہے');
+  } catch (e) {
+    return const OnlineVoiceResult(
+        false, 'آن لائن آواز چل نہیں سکی');
   }
 }
 
@@ -104,8 +144,8 @@ const _purple = Color(0xFF8B5CF6);
 
 /// آواز کی پسند — نرم آواز پہلے سے طے ہے تاکہ آواز بھاری نہ لگے۔
 const _voicePresets = <String, List<double>>{
-  'نرم آواز': [1.2, 0.45],
-  'مردانہ آواز': [0.85, 0.46],
+  'نرم آواز': [1.35, 0.42],
+  'مردانہ آواز': [0.7, 0.5],
   'عام آواز': [1.0, 0.47],
 };
 
@@ -113,18 +153,16 @@ Future<void> _applyTtsVoice(FlutterTts tts,
     {String? preset, double? pitch, double? rate}) async {
   final p = await SharedPreferences.getInstance();
   // پرانی بھاری آواز والی سیٹنگ ایک بار نرم آواز سے بدل دیں۔
-  if (!(p.getBool('voice_v321') ?? false)) {
-    await p.setBool('voice_v321', true);
+  if (!(p.getBool('voice_v331') ?? false)) {
+    await p.setBool('voice_v331', true);
     await p.setString('voice_name', 'نرم آواز');
-    await p.setDouble('voice_pitch', 1.2);
-    await p.setDouble('voice_rate', 0.45);
+    await p.setDouble('voice_pitch', 1.35);
+    await p.setDouble('voice_rate', 0.42);
   }
   final name = preset ?? p.getString('voice_name') ?? 'نرم آواز';
   final values = _voicePresets[name] ?? _voicePresets['نرم آواز']!;
   await tts.setLanguage('ur-PK');
   await tts.setVolume(1.0);
-  await tts.setPitch(pitch ?? p.getDouble('voice_pitch') ?? values[0]);
-  await tts.setSpeechRate(rate ?? p.getDouble('voice_rate') ?? values[1]);
   // فون میں اردو آواز موجود ہو تو پسند کے مطابق چننے کی کوشش کریں۔
   try {
     final voices = await tts.getVoices;
@@ -154,6 +192,9 @@ Future<void> _applyTtsVoice(FlutterTts tts,
   } catch (_) {
     // آواز نہ ملے تو فون کی عام اردو آواز ہی چلے گی۔
   }
+  // اونچائی اور رفتار آواز چننے کے بعد لگائیں، ورنہ فون انہیں واپس عام کر دیتا ہے۔
+  await tts.setPitch(pitch ?? values[0]);
+  await tts.setSpeechRate(rate ?? values[1]);
 }
 
 class DostApp extends StatelessWidget {
@@ -264,7 +305,7 @@ class _SplashPageState extends State<SplashPage>
                     color: Colors.white,
                     letterSpacing: 1.5)),
             const SizedBox(height: 6),
-            const Text('Your AI Assistant · v3.3',
+            const Text('Your AI Assistant · v3.3.1',
                 style: TextStyle(fontSize: 18, color: Colors.white70)),
             const SizedBox(height: 44),
             SizedBox(
@@ -754,10 +795,12 @@ class _HomePageState extends State<HomePage>
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('online_voice') ?? true) {
       if (mounted) setState(() => _speaking = true);
-      final ok = await _speakOnline(text, _player);
+      final result = await _speakOnline(text, _player);
       if (mounted) setState(() => _speaking = false);
-      if (ok) return;
-      // انٹرنیٹ نہ ہو تو فون والی آواز پر واپس آ جائیں۔
+      if (result.ok) return;
+      // خاموش فال بیک نہیں: علی کو اسکرین پر صاف بتائیں۔
+      _add('⚠️ آن لائن آواز نہیں آئی (${result.message})، '
+          'اس لیے فون والی آواز چل رہی ہے۔', false);
     }
     await _applyVoice();
     await _tts.speak(text);
@@ -1188,11 +1231,12 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _ctrl = TextEditingController();
   final _tts = FlutterTts();
-  double _pitch = 1.2;
-  double _rate = 0.45;
+  double _pitch = 1.35;
+  double _rate = 0.42;
   String _voiceName = 'نرم آواز';
   bool _onlineVoice = true;
   bool _bgService = false;
+  String _voiceStatus = '';
   final _player = AudioPlayer();
 
   static const _voices = _voicePresets;
@@ -1205,8 +1249,8 @@ class _SettingsPageState extends State<SettingsPage> {
         _ctrl.text = p.getString('gemini_key') ?? '';
         _onlineVoice = p.getBool('online_voice') ?? true;
         _bgService = p.getBool('bg_service') ?? false;
-        _pitch = p.getDouble('voice_pitch') ?? 1.2;
-        _rate = p.getDouble('voice_rate') ?? 0.45;
+        _pitch = p.getDouble('voice_pitch') ?? 1.35;
+        _rate = p.getDouble('voice_rate') ?? 0.42;
         _voiceName = _voices.containsKey(p.getString('voice_name'))
             ? p.getString('voice_name')!
             : 'نرم آواز';
@@ -1224,9 +1268,22 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _testVoice() async {
     await _tts.stop();
     await _player.stop();
-    if (_onlineVoice &&
-        await _speakOnline('السلام علیکم علی، میں آپ کا دوست ہوں', _player)) {
-      return;
+    if (_onlineVoice) {
+      if (mounted) {
+        setState(() => _voiceStatus = '⏳ آن لائن آواز لا رہا ہوں…');
+      }
+      final result = await _speakOnline(
+          'السلام علیکم علی، میں آپ کا دوست ہوں', _player,
+          preset: _voiceName);
+      if (mounted) {
+        setState(() => _voiceStatus = result.ok
+            ? '✅ آن لائن خوبصورت آواز چل رہی ہے ($_voiceName)'
+            : '⚠️ آن لائن آواز نہیں آئی (${result.message})، '
+                'فون والی آواز چل رہی ہے');
+      }
+      if (result.ok) return;
+    } else if (mounted) {
+      setState(() => _voiceStatus = 'فون والی آواز چل رہی ہے ($_voiceName)');
     }
     await _applyTtsVoice(_tts, preset: _voiceName, pitch: _pitch, rate: _rate);
     await _tts.speak('السلام علیکم علی، میں آپ کا دوست ہوں');
@@ -1338,6 +1395,12 @@ class _SettingsPageState extends State<SettingsPage> {
             icon: const Icon(Icons.volume_up, color: _gold),
             label: const Text('آواز آزمائیں', style: TextStyle(fontSize: 16)),
           ),
+          if (_voiceStatus.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(_voiceStatus,
+                style: const TextStyle(
+                    fontSize: 16, height: 1.8, color: _gold)),
+          ],
           const SizedBox(height: 18),
           SwitchListTile(
             title: const Text('🌐 Online Khoobsurat Aawaz',
