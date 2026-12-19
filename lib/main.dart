@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +93,7 @@ Future<OnlineVoiceResult> _speakOnline(String text, AudioPlayer player,
     }
     if (rest.isNotEmpty) parts.add(rest);
     for (final part in parts) {
-      List<int>? audio;
+      Uint8List? audio;
       String lastError = 'انٹرنیٹ سے جواب نہیں آیا';
       // دو راستے آزمائیں: پہلا نہ چلے تو دوسرا خود آزمایا جائے گا۔
       for (final host in ['translate.google.com', 'translate.googleapis.com']) {
@@ -880,7 +881,8 @@ class _HomePageState extends State<HomePage>
     if (key.isNotEmpty) {
       setState(() => _thinking = true);
       _add('سوچ رہا ہوں…', false);
-      final ans = await Brain.geminiChat(key, raw, _history);
+      final result = await Brain.geminiChat(key, raw, _history);
+      final ans = result.text;
       setState(() {
         _thinking = false;
         _msgs.removeLast();
@@ -894,8 +896,8 @@ class _HomePageState extends State<HomePage>
         await _say(ans);
         return;
       }
-      await _say('معذرت علی، انٹرنیٹ یا key میں مسئلہ لگ رہا ہے۔ '
-          'انٹرنیٹ چیک کر کے دوبارہ بولیں۔');
+      await _say(result.error ??
+          'معذرت علی، جواب نہیں آیا۔ دوبارہ کوشش کریں۔');
       return;
     }
     await _say('معذرت علی، یہ بات سمجھ نہیں آئی۔ آپ کہہ سکتے ہیں: '
@@ -920,13 +922,16 @@ class _HomePageState extends State<HomePage>
     final bytes = await img.readAsBytes();
     final mime =
         img.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
-    final ans = await Brain.geminiVision(key, base64Encode(bytes), mime);
+    final result =
+        await Brain.geminiVision(key, base64Encode(bytes), mime);
+    final ans = result.text;
     setState(() {
       _thinking = false;
       _msgs.removeLast();
     });
     await _say(ans ??
-        'معذرت علی، تصویر سمجھ نہیں آئی۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔');
+        result.error ??
+        'معذرت علی، تصویر سمجھ نہیں آئی۔ دوبارہ کوشش کریں۔');
   }
 
   void _open(Widget page) {
@@ -1754,43 +1759,102 @@ class Brain {
     return null;
   }
 
-  static const _model = 'gemini-2.0-flash';
+  // تازہ ترین Flash ماڈل؛ ایک بند ہو جائے تو اگلا خود آزمایا جائے گا۔
+  static const _models = [
+    'gemini-flash-latest',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+  ];
   static const _persona =
       'آپ "دوست" ہیں، علی کے آواز والے مددگار۔ ہمیشہ اردو رسم الخط میں، '
       'مختصر (دو تین جملے) اور پیار بھرے انداز میں جواب دیں، علی کہہ کر بلائیں۔ '
       'جواب بول کر سنایا جائے گا، اس لیے نشانات اور فہرستیں نہ لکھیں۔';
 
-  static Future<String?> _geminiCall(
+  /// نتیجہ: جواب یا اصل وجہ اردو میں۔ key کبھی لاگ نہیں ہوتی۔
+  static Future<({String? text, String? error})> _geminiCall(
       String key, List<Map<String, dynamic>> contents) async {
-    try {
-      final res = await http
-          .post(
-            Uri.parse(
-                'https://generativelanguage.googleapis.com/v1beta/models/$_model:generateContent?key=$key'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'systemInstruction': {
-                'parts': [
-                  {'text': _persona}
-                ]
+    String lastError = 'معذرت علی، جواب نہیں آیا۔ دوبارہ کوشش کریں۔';
+    for (final model in _models) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse(
+                  'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': key.trim(),
               },
-              'contents': contents,
-            }),
-          )
-          .timeout(const Duration(seconds: 30));
-      if (res.statusCode != 200) return null;
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      final parts = data['candidates']?[0]?['content']?['parts'] as List?;
-      if (parts == null || parts.isEmpty) return null;
-      final text = parts.map((p) => p['text'] ?? '').join(' ').trim();
-      return text.isEmpty ? null : text.replaceAll('*', '').trim();
-    } catch (_) {
-      return null;
+              body: jsonEncode({
+                'systemInstruction': {
+                  'parts': [
+                    {'text': _persona}
+                  ]
+                },
+                'contents': contents,
+              }),
+            )
+            .timeout(const Duration(seconds: 60));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final parts = data['candidates']?[0]?['content']?['parts'] as List?;
+          final text = (parts ?? [])
+              .map((e) => (e as Map)['text'] ?? '')
+              .join(' ')
+              .replaceAll('*', '')
+              .trim();
+          if (text.isNotEmpty) return (text: text, error: null);
+          lastError = 'معذرت علی، جواب خالی آیا۔ دوبارہ پوچھیں۔';
+          continue;
+        }
+        // اصل وجہ پہچانیں تاکہ علی کو صاف پتہ چلے۔
+        final body = res.body.toLowerCase();
+        if (res.statusCode == 400 || res.statusCode == 403) {
+          if (body.contains('api key') || body.contains('api_key')) {
+            return (
+              text: null,
+              error: 'معذرت علی، Gemini key درست نہیں لگ رہی۔ '
+                  'سیٹنگز میں key دوبارہ دیکھ کر ڈالیں، '
+                  'شروع یا آخر میں خالی جگہ نہ ہو۔'
+            );
+          }
+          lastError = 'معذرت علی، سوال قبول نہیں ہوا (${res.statusCode})۔ '
+              'دوبارہ کوشش کریں۔';
+        } else if (res.statusCode == 404) {
+          // یہ ماڈل بند ہو گیا ہے، اگلا آزمائیں۔
+          lastError = 'معذرت علی، Gemini ماڈل کا مسئلہ ہے۔ '
+              'ایپ تازہ کر کے دوبارہ کوشش کریں۔';
+          continue;
+        } else if (res.statusCode == 429) {
+          return (
+            text: null,
+            error: 'معذرت علی، آج کی مفت حد پوری ہو گئی ہے۔ '
+                'کچھ دیر بعد دوبارہ کوشش کریں۔'
+          );
+        } else if (res.statusCode >= 500) {
+          lastError = 'معذرت علی، Google کی طرف سے مسئلہ ہے '
+              '(${res.statusCode})۔ کچھ دیر بعد کوشش کریں۔';
+        } else {
+          lastError = 'معذرت علی، جواب نہیں آیا (${res.statusCode})۔';
+        }
+      } on TimeoutException {
+        return (
+          text: null,
+          error: 'معذرت علی، انٹرنیٹ بہت سست ہے، جواب وقت پر نہیں آیا۔ '
+              'انٹرنیٹ تیز ہو تو دوبارہ پوچھیں۔'
+        );
+      } catch (_) {
+        return (
+          text: null,
+          error: 'معذرت علی، انٹرنیٹ نہیں چل رہا لگتا ہے۔ '
+              'انٹرنیٹ چیک کر کے دوبارہ پوچھیں۔'
+        );
+      }
     }
+    return (text: null, error: lastError);
   }
 
   /// ذہین گفتگو — پچھلی باتیں یاد رکھ کر۔
-  static Future<String?> geminiChat(
+  static Future<({String? text, String? error})> geminiChat(
       String key, String question, List<Map<String, String>> history) {
     final contents = <Map<String, dynamic>>[
       for (final h in history)
@@ -1811,7 +1875,7 @@ class Brain {
   }
 
   /// کیمرہ نظر — تصویر دیکھ کر اردو میں بتانا۔
-  static Future<String?> geminiVision(
+  static Future<({String? text, String? error})> geminiVision(
       String key, String base64Image, String mime) {
     return _geminiCall(key, [
       {
