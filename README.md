@@ -1,53 +1,19 @@
-# دوست v3 — علی کا آواز والا مددگار 🎙️
+# Dost — Multilingual Voice Personal Assistant (Android)
 
-یہ ایپ صرف **آواز سے** چلتی ہے اور **بالکل مفت** ہے — کوئی سرور نہیں، کوئی خرچ نہیں۔ بڑا مائیک دبائیں، اردو میں بولیں، دوست اردو میں جواب دے گا۔
+Native Kotlin & Jetpack Compose rewrite of **Dost v3.4.0** (`Ali249249b/personal-assistant`).
 
-## نئی خصوصیات (v3.1)
+## Features
 
-- 🌌 **Splash اور Onboarding:** گہرا نیلا Splash، پھر Roman Urdu میں Permissions کی معلومات اور Data/Privacy صفحات، آخر میں اپنا اور اسسٹنٹ کا نام رکھنے کی اسکرین — نام صرف فون میں محفوظ ہوتے ہیں۔ صرف مائیک اور کیمرہ کی اجازت اصل میں مانگی جاتی ہے، باقی صرف معلومات ہیں۔
+- **32 Languages with Full RTL/LTR Support:** Urdu (`ur`) default, Hindi, English, Arabic, Punjabi, Pashto, Sindhi, Bengali, Turkish, Persian, French, German, Spanish, Italian, Portuguese, Russian, Chinese, Japanese, Korean, Indonesian, Malay, Thai, Vietnamese, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Nepali, Uzbek, and Kazakh.
+- **Splash & Onboarding:** Cosmic navy splash screen, Roman Urdu Permissions & Privacy overview pages, and local identity setup (user name & assistant name).
+- **Dashboard & Animated Voice Orb:** Pulsing orbital voice assistant orb with live waveform, greeting, real battery reading, Open-Meteo city weather (no API key or location permission needed), quick actions, and offline command chips.
+- **Offline Voice Commands:** Time, date, Urdu jokes, Ayat, Hadees, Aqwal, Urdu/numeric math, voice notes & reminders, web search, opening apps/sites, and dial/SMS intents.
+- **Camera & Gallery Vision (`Scan`):** Camera capture (via `FileProvider` + runtime `CAMERA` permission) and zero-permission Android Photo Picker sent to Gemini Vision when an API key is configured.
+- **Notes & Reminders (`Memories`):** Local persistent DataStore storage with add dialogs, optional `TimePicker`, count badges, and delete controls.
+- **Chat:** Multi-turn conversation bubbles with auto-scroll and optional Gemini Chat history (up to 20 turns).
+- **Voice Synthesis Chain:** Microsoft Edge Read Aloud neural voices, optional Gemini TTS, Google Translate TTS HTTP fallback, and native Android `TextToSpeech` with pitch/rate sliders and 3 presets.
+- **Settings & Privacy:** Searchable 32-language picker, optional BYOK Gemini API key stored locally on device, voice settings, online voice toggle, and optional foreground background service (`DostBackgroundService`).
 
-## نئی خصوصیات (v3 — MYRA جیسی)
+## Build
 
-- 🧠 **ذہین گفتگو:** اپنی مفت Gemini key ہو تو کچھ بھی پوچھیں، دوست پچھلی باتیں یاد رکھ کر اردو آواز میں جواب دیتا ہے۔
-- 📷 **کیمرہ نظر:** کیمرہ یا گیلری سے تصویر دکھائیں، دوست دیکھ کر اردو میں بتاتا اور سناتا ہے کہ اس میں کیا ہے، لکھائی بھی پڑھ دیتا ہے۔
-- 🎙️ **آواز چننا:** سیٹنگز میں مردانہ، زنانہ، عام، بچہ اور بزرگ آوازیں، اونچائی اور رفتار بھی اپنے حساب سے۔
-- 📝 **نوٹس:** آواز سے نوٹ لکھوائیں، سنوائیں، مٹائیں — نوٹس والی اسکرین بھی ہے۔
-- ⏰ **یاد دہانیاں:** وقت سمیت یاد دہانی محفوظ کریں، فہرست میں دیکھیں اور مٹائیں۔
-- 🔎 **ویب تلاش:** ”تلاش کرو …“ کہیں تو گوگل کھل جاتا ہے۔
-- 🌙 نیا گہرا سبز و سنہرا ڈیزائن، چمکتا مائیک اور فوری بٹن۔
-
-## آواز کی کمانڈز (آف لائن، بغیر انٹرنیٹ)
-
-- **وقت کیا ہے؟** / **آج کی تاریخ**
-- **لطیفہ سناؤ** / **آیت سناؤ** / **حدیث سناؤ** / **قول سناؤ**
-- **پانچ جمع تین کتنے ہوئے؟** (جمع، تفریق، ضرب، تقسیم)
-- **نوٹ لکھو کہ…** / **میرے نوٹس بتاؤ** / **نوٹ مٹاؤ**
-- **یاد دہانی لگاؤ کہ…** / **میری یاد دہانیاں بتاؤ**
-- **یوٹیوب کھولو** / **واٹس ایپ کھولو** / **فیس بک کھولو** / **ٹک ٹاک کھولو**
-- **کال کرو 0300…** / **پیغام بھیجو**
-
-## مفت Gemini key کیسے لگائیں؟
-
-1. براؤزر میں [aistudio.google.com](https://aistudio.google.com) کھولیں۔
-2. اپنے Google اکاؤنٹ سے لاگ اِن کریں۔
-3. **Get API key** دبائیں، پھر **Create API key**۔
-4. key کاپی کر کے ایپ کی **سیٹنگز** میں پیسٹ کریں اور **محفوظ کریں** دبائیں۔
-
-key صرف آپ کے فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔ کسی کو نہ بھیجیں۔ بغیر key کے بھی آف لائن کمانڈز پوری چلتی ہیں۔
-
-## APK کیسے ملے گا؟
-
-1. اس ریپو کے اوپر **Actions** ٹیب کھولیں۔
-2. تازہ ترین **Build Android APK** رن کھولیں (ہر نئی تبدیلی پر خود بنتا ہے)۔
-3. نیچے **Personal-Assistant-APK** ڈاؤن لوڈ کر کے فون میں انسٹال کر لیں۔
-4. پہلی بار ایپ **مائیک کی اجازت** مانگے گی — اجازت دے دیں۔
-
-## 🔒 پرائیویسی — ڈیٹا صرف فون میں
-
-یہ ایپ صرف آپ کے موبائل میں رہتی ہے: کوئی اپنا سرور نہیں، کوئی اینالیٹکس یا ٹریکنگ نہیں، کوئی ڈیٹا کہیں اپ لوڈ نہیں ہوتا۔ نوٹس، یاد دہانیاں، سیٹنگز اور Gemini key سب صرف فون کی لوکل اسٹوریج میں رہتے ہیں۔ صرف ایک استثنا ہے: جب آپ خود Gemini سے سوال پوچھیں یا تصویر دکھائیں تو وہ سوال/تصویر جواب کے لیے Google Gemini کو جاتی ہے۔ بغیر key کے ایپ مکمل آف لائن ہے اور ڈیٹا فون سے باہر بالکل نہیں جاتا۔
-
-## تکنیکی نوٹ
-
-- Flutter ایپ؛ `speech_to_text` (اردو `ur_PK`)، `flutter_tts` (اردو)، `image_picker` کیمرہ/گیلری کے لیے۔
-- Gemini REST API (`gemini-2.0-flash`) صارف کی اپنی key سے، صرف فون سے۔
-- AndroidManifest اجازتیں اور اردو فونٹ بلڈ ورک فلو خود شامل کرتا ہے۔
+Standard Android Gradle (Kotlin DSL) project targeting SDK 36 (minSdk 24) with JDK 21 and AGP 9.1.1.
