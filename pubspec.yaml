@@ -1,7 +1,7 @@
 name: personal_assistant
 description: Dost - Ali ka awaz wala madadgar (bilkul muft)
 publish_to: 'none'
-version: 3.3.3+11
+version: 3.3.4+12
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

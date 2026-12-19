@@ -1,7 +1,8 @@
-// دوست v3.3.3 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.3.4 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
+import 'dart:io' as io;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -219,7 +220,12 @@ Future<OnlineVoiceResult> _speakTranslateOnline(
 
 /// Gemini آواز کے ماڈل — موجودہ ماڈل پہلے، ہلکا ماڈل متبادل۔
 /// پرانے preview TTS ماڈل بند ہو چکے ہیں، اس لیے وہ استعمال نہیں ہوں گے۔
-const _geminiTtsModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+const _geminiTtsModels = [
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-flash-preview-tts',
+];
 
 /// ہر پسند کے لیے الگ Gemini آواز اور لہجہ، تاکہ تینوں سننے میں الگ لگیں۔
 ({String voice, String style, double rate}) _geminiVoiceFor(String name) {
@@ -360,7 +366,7 @@ Future<OnlineVoiceResult> _speakGeminiOnline(
   final prefs = await SharedPreferences.getInstance();
   final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
   final choice = _geminiVoiceFor(name);
-  final chunks = _voiceChunks(text, 420);
+  final chunks = _voiceChunks(text, 1500);
   if (chunks.isEmpty) {
     return const OnlineVoiceResult(false, 'متن خالی تھا');
   }
@@ -431,14 +437,14 @@ Future<OnlineVoiceResult> _speakGeminiOnline(
         }
 
         lastError = _geminiVoiceError(res.statusCode, res.body);
-        // key، اجازت یا مفت حد کا مسئلہ دوسرے ماڈل سے بھی حل نہیں ہوگا۔
+        // key یا اجازت کا مسئلہ دوسرے ماڈل سے بھی حل نہیں ہوگا۔
         if (res.statusCode == 400 ||
             res.statusCode == 401 ||
-            res.statusCode == 403 ||
-            res.statusCode == 429) {
+            res.statusCode == 403) {
           return OnlineVoiceResult(false, lastError);
         }
-        // 404 یا Google کی عارضی خرابی ہو تو ہلکا ماڈل آزمائیں۔
+        // مفت حد ہر ماڈل کی الگ ہوتی ہے (روزانہ تقریباً 10 بار)،
+        // اس لیے 429 پر اگلا ماڈل آزمائیں۔ 404/عارضی خرابی پر بھی یہی۔
       } on TimeoutException {
         return const OnlineVoiceResult(
           false,
@@ -471,7 +477,514 @@ Future<OnlineVoiceResult> _speakGeminiOnline(
   return const OnlineVoiceResult(true, 'Gemini خوبصورت آواز چل رہی ہے');
 }
 
-/// آواز کا اصل راستہ: پہلے Gemini، پھر پرانی آن لائن آواز۔
+/// Microsoft Edge کی مفت پاکستانی اردو آواز (عظمیٰ/اسد) — key نہیں چاہیے۔
+/// صرف جواب کا متن آواز بننے کے لیے Microsoft کو جاتا ہے۔
+/// یہ سرکاری API نہیں، Edge کے Read Aloud والا راستہ ہے؛ بند ہو جائے تو
+/// ایپ خود Gemini/پرانی آواز پر چلی جائے گی اور وجہ اسکرین پر آئے گی۔
+// Sec-MS-GEC v2 token (Microsoft Edge Read Aloud) — ported algorithm.
+const _edgeMask = 0xFFFFFFFF;
+const _edgeTrustedToken = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+
+const _edgeShaInitial = [
+  0x6A09E667,
+  0xBB67AE85,
+  0x3C6EF372,
+  0xA54FF53A,
+  0x510E527F,
+  0x9B05688C,
+  0x1F83D9AB,
+  0x5BE0CD19,
+];
+const _edgeShaState = [
+  0xFD9FBEA2,
+  0x91243CE7,
+  0xBE499094,
+  0xCD2E1E0A,
+  0x6C006F49,
+  0x04BD35AB,
+  0xFEB0A7E4,
+  0x03EFFBD2,
+];
+const _edgeShaSchedule = [
+  0xEB24BF9E,
+  0x1558691F,
+  0xA0C09EE2,
+  0x0CFA32BA,
+  0xA622EE8C,
+  0xD1DD9491,
+  0xC0DD25A0,
+  0xF9E70AB6,
+  0xF0C31573,
+  0x7058CE4E,
+  0x7188E606,
+  0x00E5AB33,
+  0xD258B060,
+  0x72766564,
+];
+const _edgeShaK = [
+  0x428A2F98,
+  0x71374491,
+  0xB5C0FBCF,
+  0xE9B5DBA5,
+  0x3956C25B,
+  0x59F111F1,
+  0x923F82A4,
+  0xAB1C5ED5,
+  0xD807AA98,
+  0x12835B01,
+  0x243185BE,
+  0x550C7DC3,
+  0x72BE5D74,
+  0x80DEB1FE,
+  0x9BDC06A7,
+  0xC19BF174,
+  0xE49B69C1,
+  0xEFBE4786,
+  0x0FC19DC6,
+  0x240CA1CC,
+  0x2DE92C6F,
+  0x4A7484AA,
+  0x5CB0A9DC,
+  0x76F988DA,
+  0x983E5152,
+  0xA831C66D,
+  0xB00327C8,
+  0xBF597FC7,
+  0xC6E00BF3,
+  0xD5A79147,
+  0x06CA6351,
+  0x14292967,
+  0x27B70A85,
+  0x2E1B2138,
+  0x4D2C6DFC,
+  0x53380D13,
+  0x650A7354,
+  0x766A0ABB,
+  0x81C2C92E,
+  0x92722C85,
+  0xA2BFE8A1,
+  0xA81A664B,
+  0xC24B8B70,
+  0xC76C51A3,
+  0xD192E819,
+  0xD6990624,
+  0xF40E3585,
+  0x106AA070,
+  0x19A4C116,
+  0x1E376C08,
+  0x2748774C,
+  0x34B0BCB5,
+  0x391C0CB3,
+  0x4ED8AA4A,
+  0x5B9CCA4F,
+  0x682E6FF3,
+  0x748F82EE,
+  0x78A5636F,
+  0x84C87814,
+  0x8CC70208,
+  0x90BEFFFA,
+  0xA4506CEB,
+  0xBEF9A3F7,
+  0xC67178F2,
+];
+const _edgeShaAdjustment = 0xC9DC06A7;
+final _edgeShaBlockK = [
+  ..._edgeShaK.sublist(0, 14),
+  _edgeShaAdjustment,
+  ..._edgeShaK.sublist(15),
+];
+const _edgeSigma0Adjustment = 0x059C0B80;
+const _edgeSigma1Adjustment = 0x000B92C0;
+
+const _edgeCs64Coefficients = [
+  (0xE82E91B1, 0xB32700D0),
+  (0x44DE24C6, 0x88DFF51D),
+  (0x3BEB65BC, 0x29514038),
+  (0xC89C5933, 0xB328CBDF),
+  (0x8D1EC211, 0xD405B4D5),
+  (0x314EF5D5, 0x26E55F3C),
+  (0xE92491B1, 0x607801C6),
+  (0xF0A5B9D5, 0x82B2C1FB),
+  (0x06064CF3, 0xFA51A3DA),
+  (0xDA79FA60, 0x207CC464),
+  (0xBED20560, 0x3C3C74F3),
+  (0x89F9C9F8, 0xD2D14B61),
+  (0x35FA38C6, 0xBB04A2C1),
+  (0xCB49E3C6, 0xC5626167),
+];
+const _edgeCs64Factor = 0x82893933;
+const _edgeCs64Adjustment0 = 0xF2F90B1A;
+const _edgeCs64Adjustment1 = 0x0B1A0000;
+
+int _edgeRol16(int v) {
+  v &= _edgeMask;
+  return ((v << 16) | (v >> 16)) & _edgeMask;
+}
+
+int _edgeRotr(int v, int n) => ((v >> n) | (v << (32 - n))) & _edgeMask;
+
+int _edgeSigma0(int v) =>
+    (_edgeRotr(v, 7) ^ _edgeRotr(v, 18) ^ (v >> 3)) & _edgeMask;
+int _edgeSigma1(int v) =>
+    (_edgeRotr(v, 17) ^ _edgeRotr(v, 19) ^ (v >> 10)) & _edgeMask;
+
+List<int> _edgeShaRounds(List<int> state, List<int> words, [int first = 0]) {
+  var a = state[0], b = state[1], c = state[2], d = state[3];
+  var e = state[4], f = state[5], g = state[6], h = state[7];
+  final k = first == 14 ? _edgeShaBlockK : _edgeShaK;
+  for (var i = first; i < 64; i++) {
+    final s1 = _edgeRotr(e, 6) ^ _edgeRotr(e, 11) ^ _edgeRotr(e, 25);
+    final ch = (e & f) ^ ((~e & _edgeMask) & g);
+    final t1 = (h + s1 + ch + k[i] + words[i]) & _edgeMask;
+    final s0 = _edgeRotr(a, 2) ^ _edgeRotr(a, 13) ^ _edgeRotr(a, 22);
+    final maj = (a & b) | (c & (a | b));
+    final t2 = (s0 + maj) & _edgeMask;
+    h = g;
+    g = f;
+    f = e;
+    e = (d + t1) & _edgeMask;
+    d = c;
+    c = b;
+    b = a;
+    a = (t1 + t2) & _edgeMask;
+  }
+  return [a, b, c, d, e, f, g, h];
+}
+
+void _edgeExpandSchedule(List<int> words, [int first = 16]) {
+  for (var i = first; i < 64; i++) {
+    words.add(
+      (_edgeSigma1(words[i - 2]) +
+              words[i - 7] +
+              _edgeSigma0(words[i - 15]) +
+              words[i - 16]) &
+          _edgeMask,
+    );
+  }
+}
+
+List<int> _edgeShaInit(List<int> data) {
+  final words = List<int>.filled(14, 0, growable: true);
+  words.add((data[0] << 16) | (data[1] << 8) | data[2]);
+  words.add((data[3] << 24) | (data[4] << 16) | (data[5] << 8) | data[6]);
+  for (var i = 16; i < 30; i++) {
+    var value = _edgeShaSchedule[i - 16];
+    if (i - 2 >= 14) {
+      value += i == 16
+          ? (_edgeSigma1(words[i - 2]) ^ _edgeSigma1Adjustment)
+          : _edgeSigma1(words[i - 2]);
+    }
+    if (i - 7 >= 14) value += words[i - 7];
+    if (i - 15 >= 14) {
+      value += i == 29
+          ? (_edgeSigma0(words[i - 15]) ^ _edgeSigma0Adjustment)
+          : _edgeSigma0(words[i - 15]);
+    }
+    words.add(value & _edgeMask);
+  }
+  words.add(
+    (_edgeSigma1(words[28]) +
+            words[23] +
+            _edgeSigma0(words[15]) +
+            words[14] +
+            _edgeShaAdjustment -
+            _edgeShaK[14]) &
+        _edgeMask,
+  );
+  _edgeExpandSchedule(words, 31);
+  final working = _edgeShaRounds(_edgeShaState, words, 14);
+  return [
+    for (var i = 0; i < 8; i++) (_edgeShaInitial[i] + working[i]) & _edgeMask,
+  ];
+}
+
+List<int> _edgeShaDigest(List<int> data) {
+  final length = 57 + data.length;
+  final padded = <int>[...data.sublist(7), 0x80];
+  while ((padded.length + 8) % 64 != 0) {
+    padded.add(0);
+  }
+  final bitLength = length * 8;
+  for (var i = 7; i >= 0; i--) {
+    padded.add((bitLength >> (8 * i)) & 0xFF);
+  }
+  var state = _edgeShaInit(data.sublist(0, 7));
+  for (var offset = 0; offset < padded.length; offset += 64) {
+    final words = <int>[
+      for (var i = 0; i < 16; i++)
+        (padded[offset + i * 4] << 24) |
+            (padded[offset + i * 4 + 1] << 16) |
+            (padded[offset + i * 4 + 2] << 8) |
+            padded[offset + i * 4 + 3],
+    ];
+    _edgeExpandSchedule(words);
+    final working = _edgeShaRounds(state, words);
+    state = [for (var i = 0; i < 8; i++) (state[i] + working[i]) & _edgeMask];
+  }
+  return [
+    for (final w in state) ...[
+      (w >> 24) & 0xFF,
+      (w >> 16) & 0xFF,
+      (w >> 8) & 0xFF,
+      w & 0xFF,
+    ],
+  ];
+}
+
+(int, int) _edgeCs64Digest(List<int> data, List<int> digest) {
+  int le32(List<int> b, int o) =>
+      b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
+  final keyA = le32(digest, 0) | 1;
+  final keyB = le32(digest, 4) | 1;
+  final factors = [
+    (keyA * _edgeCs64Factor) & _edgeMask,
+    (keyB * _edgeCs64Factor) & _edgeMask,
+  ];
+  final terms = <int>[
+    for (var i = 0; i < _edgeCs64Coefficients.length; i++)
+      (_edgeCs64Coefficients[i].$1 * factors[i % 2]) & _edgeMask,
+  ];
+  final offsets = <int>[for (final c in _edgeCs64Coefficients) c.$2];
+  final raw = <int>[0, ...data];
+  while (raw.length % 4 != 0) {
+    raw.add(0);
+  }
+  final words = <int>[for (var i = 0; i < raw.length; i += 4) le32(raw, i)];
+  if (words.length % 2 == 1) words.add(0);
+  for (var i = 0; i < words.length; i++) {
+    final word = words[i];
+    var term = word * (i % 2 == 0 ? keyA : keyB);
+    var offset = _edgeRol16(word) * (i % 2 == 0 ? 0xEF0569FB : 0xC31713DB);
+    if (i == 0) {
+      term += _edgeCs64Adjustment0 * factors[0];
+      offset += _edgeCs64Adjustment1;
+    }
+    terms.add(term & _edgeMask);
+    offsets.add(offset & _edgeMask);
+  }
+  var swapAcc = 0, swapLast = 0, state = 0, acc = 0;
+  for (var i = 0; i < terms.length; i += 2) {
+    final x = terms[i], y = terms[i + 1];
+    var t = _edgeRol16((offsets[i] + x) & _edgeMask);
+    var q = (t * 0x76F50F34) & _edgeMask;
+    swapAcc += (_edgeRol16(q) * 0xC3EFEA97 + q) & _edgeMask;
+    t = _edgeRol16((offsets[i + 1] + y) & _edgeMask);
+    q = (t * 0x1881CE3C) & _edgeMask;
+    swapLast = (_edgeRol16(q) * 0x35BD1EC9 + q) & _edgeMask;
+    swapAcc = (swapAcc + swapLast) & _edgeMask;
+
+    state = (state * keyA + x) & _edgeMask;
+    state = (_edgeRol16(state) * 0xCF98B111) & _edgeMask;
+    state = (_edgeRol16(state) * 0x87085B9F) & _edgeMask;
+    state = (_edgeRol16(state) * 0x12CEB96D) & _edgeMask;
+    state = (_edgeRol16(state) * 0x257E1D83) & _edgeMask;
+    acc += state;
+    t = (state * keyB + y) & _edgeMask;
+    t = (_edgeRol16(t) * 0xA27416F5) & _edgeMask;
+    t = (_edgeRol16(t) * 0xD38396FF) & _edgeMask;
+    state =
+        (_edgeRol16((_edgeRol16(t) * 0x7C932B89) & _edgeMask) * 0xBFA49F69) &
+        _edgeMask;
+    acc = (acc + state) & _edgeMask;
+  }
+  return (swapLast ^ state, swapAcc ^ acc);
+}
+
+String _edgeHex(List<int> bytes) =>
+    bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join().toUpperCase();
+
+String _edgeGecToken([int? unixSeconds]) {
+  var ticks =
+      (unixSeconds ?? DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000) +
+      11644473600;
+  ticks -= ticks % 300;
+  final str = '${ticks * 10000000}$_edgeTrustedToken';
+  final data = str.codeUnits;
+  final digest = _edgeShaDigest(data);
+  final (a, b) = _edgeCs64Digest(data, digest);
+  final cs64 = _edgeHex([
+    a & 0xFF,
+    (a >> 8) & 0xFF,
+    (a >> 16) & 0xFF,
+    (a >> 24) & 0xFF,
+    b & 0xFF,
+    (b >> 8) & 0xFF,
+    (b >> 16) & 0xFF,
+    (b >> 24) & 0xFF,
+  ]);
+  return '$cs64-${_edgeHex(digest)}';
+}
+
+String _edgeXmlEscape(String t) => t
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+
+String _edgeTimestamp() {
+  final n = DateTime.now().toUtc();
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${days[n.weekday - 1]} ${months[n.month - 1]} ${two(n.day)} '
+      '${n.year} ${two(n.hour)}:${two(n.minute)}:${two(n.second)} '
+      'GMT+0000 (Coordinated Universal Time)';
+}
+
+String _edgeUuid() {
+  final r = math.Random.secure();
+  return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
+}
+
+/// ایک حصے کی آواز Edge سے لائیں؛ ناکامی پر وجہ کے ساتھ null۔
+Future<(Uint8List?, String)> _edgeFetchAudio(
+  String part,
+  String voice,
+  String pitch,
+  String rate,
+) async {
+  io.WebSocket? ws;
+  try {
+    final url =
+        'wss://speech.platform.bing.com/consumer/speech/synthesize/'
+        'readaloud/edge/v1?TrustedClientToken=$_edgeTrustedToken'
+        '&ConnectionId=${_edgeUuid()}'
+        '&Sec-MS-GEC=${_edgeGecToken()}'
+        '&Sec-MS-GEC-Version=2-143.0.3650.75';
+    ws = await io.WebSocket.connect(
+      url,
+      headers: {
+        'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 '
+            'Edg/143.0.0.0',
+        'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+        'Pragma': 'no-cache',
+        'Cache-Control': 'no-cache',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Cookie': 'muid=${_edgeUuid().toUpperCase()};',
+      },
+    ).timeout(const Duration(seconds: 25));
+    final ts = _edgeTimestamp();
+    ws.add(
+      'X-Timestamp:$ts\r\n'
+      'Content-Type:application/json; charset=utf-8\r\n'
+      'Path:speech.config\r\n\r\n'
+      '{"context":{"synthesis":{"audio":{"metadataoptions":'
+      '{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"true"},'
+      '"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}',
+    );
+    final ssml =
+        "<speak version='1.0' "
+        "xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ur-PK'>"
+        "<voice name='$voice'>"
+        "<prosody pitch='$pitch' rate='$rate' volume='+0%'>"
+        '${_edgeXmlEscape(part)}'
+        '</prosody></voice></speak>';
+    ws.add(
+      'X-RequestId:${_edgeUuid()}\r\n'
+      'Content-Type:application/ssml+xml\r\n'
+      'X-Timestamp:${ts}Z\r\n'
+      'Path:ssml\r\n\r\n$ssml',
+    );
+    final audio = BytesBuilder();
+    await for (final msg in ws.timeout(const Duration(seconds: 45))) {
+      if (msg is List<int>) {
+        if (msg.length < 2) continue;
+        final headerLength = (msg[0] << 8) | msg[1];
+        if (msg.length < 2 + headerLength) continue;
+        final header = utf8.decode(
+          msg.sublist(2, 2 + headerLength),
+          allowMalformed: true,
+        );
+        if (header.contains('Path:audio')) {
+          audio.add(msg.sublist(2 + headerLength));
+        }
+      } else if (msg is String && msg.contains('Path:turn.end')) {
+        break;
+      }
+    }
+    final bytes = audio.toBytes();
+    if (bytes.length < 1000) {
+      return (null, 'Microsoft آواز خالی آئی');
+    }
+    return (bytes, '');
+  } on TimeoutException {
+    return (null, 'انٹرنیٹ سست ہے، Microsoft آواز وقت پر نہیں آئی');
+  } catch (_) {
+    return (null, 'Microsoft آواز سے رابطہ نہیں ہوا');
+  } finally {
+    try {
+      await ws?.close();
+    } catch (_) {}
+  }
+}
+
+Future<OnlineVoiceResult> _speakEdgeOnline(
+  String text,
+  AudioPlayer player, {
+  String? preset,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
+  // نرم = عظمیٰ (زنانہ، ہلکی اونچائی)، مردانہ = اسد، عام = عظمیٰ عام لہجہ۔
+  final (voice, pitch, rate) = switch (name) {
+    'مردانہ آواز' => ('ur-PK-AsadNeural', '-5Hz', '-5%'),
+    'عام آواز' => ('ur-PK-UzmaNeural', '+0Hz', '+0%'),
+    _ => ('ur-PK-UzmaNeural', '+8Hz', '-3%'),
+  };
+  final chunks = _voiceChunks(text, 700);
+  if (chunks.isEmpty) {
+    return const OnlineVoiceResult(false, 'متن خالی تھا');
+  }
+  for (final chunk in chunks) {
+    final (audio, error) = await _edgeFetchAudio(chunk, voice, pitch, rate);
+    if (audio == null) return OnlineVoiceResult(false, error);
+    try {
+      await player.stop();
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setVolume(1.0);
+      final done = player.onPlayerComplete.first;
+      await player.play(BytesSource(audio));
+      await done.timeout(const Duration(seconds: 120));
+    } catch (_) {
+      return const OnlineVoiceResult(
+        false,
+        'Microsoft آواز آ گئی مگر فون پر چل نہیں سکی',
+      );
+    }
+  }
+  return const OnlineVoiceResult(true, 'خوبصورت اردو آواز چل رہی ہے');
+}
+
+/// اطلاع دن میں ایک بار ہی دکھائیں، بار بار چیٹ میں نہ آئے۔
+Future<String> _onceDailyNotice(
+  SharedPreferences prefs,
+  String key,
+  String notice,
+) async {
+  final today = DateTime.now().toIso8601String().substring(0, 10);
+  if (_prefsString(prefs, key, '') == today) return '';
+  await prefs.setString(key, today);
+  return notice;
+}
+
+/// آواز کا اصل راستہ: پہلے Microsoft کی مفت اردو آواز، پھر Gemini،
+/// پھر پرانی آن لائن آواز۔
 /// راستہ بدلے تو وجہ خاموش نہیں رہے گی۔
 Future<OnlineVoiceResult> _speakOnline(
   String text,
@@ -482,49 +995,50 @@ Future<OnlineVoiceResult> _speakOnline(
   final prefs = await SharedPreferences.getInstance();
   final key = _prefsString(prefs, 'gemini_key', '').trim();
 
+  // 1) Microsoft کی مفت پاکستانی اردو آواز — key نہیں چاہیے، تلفظ درست۔
+  final edge = await _speakEdgeOnline(text, player, preset: preset);
+  if (edge.ok) return edge;
+
+  // 2) Gemini آواز (key ہو تو) — مفت حد روزانہ بہت کم ہے، اس لیے متبادل۔
+  var geminiError = '';
   if (key.isNotEmpty) {
     final gemini = await _speakGeminiOnline(text, player, key, preset: preset);
-    if (gemini.ok) return gemini;
-
-    final old = await _speakTranslateOnline(text, player, preset: preset);
-    if (old.ok) {
-      return OnlineVoiceResult(
-        true,
-        'پرانی آن لائن آواز چل رہی ہے',
-        notice:
-            '⚠️ Gemini خوبصورت آواز نہیں آئی (${gemini.message})، '
-            'اس لیے پرانی آن لائن آواز چل رہی ہے۔',
-      );
+    if (gemini.ok) {
+      final notice = forTest
+          ? '⚠️ Microsoft آواز نہیں آئی (${edge.message})، '
+                'اس لیے Gemini آواز چل رہی ہے۔'
+          : await _onceDailyNotice(
+              prefs,
+              'edge_notice_date',
+              '⚠️ آج Microsoft آواز نہیں آئی، اس لیے Gemini آواز چل رہی ہے۔ '
+                  'یہ اطلاع دن میں ایک بار آئے گی۔',
+            );
+      return OnlineVoiceResult(true, gemini.message, notice: notice);
     }
-    return OnlineVoiceResult(
-      false,
-      'Gemini آواز: ${gemini.message}؛ پرانی آواز: ${old.message}',
-    );
+    geminiError = gemini.message;
   }
 
+  // 3) پرانی آن لائن آواز۔
   final old = await _speakTranslateOnline(text, player, preset: preset);
-  if (!old.ok) {
-    return OnlineVoiceResult(
-      false,
-      'خوبصورت آواز کے لیے Gemini key نہیں ہے؛ پرانی آواز: ${old.message}',
-    );
-  }
-
-  var notice = '';
-  if (forTest) {
-    notice =
-        '⚠️ Gemini key نہیں ہے، اس لیے پرانی آن لائن آواز چل رہی ہے۔ '
-        'خوبصورت آواز کے لیے اوپر Gemini key محفوظ کریں۔';
-  } else if (!_prefsBool(prefs, 'gemini_voice_notice_v333', false)) {
-    await prefs.setBool('gemini_voice_notice_v333', true);
-    notice =
-        '⚠️ خوبصورت آواز کے لیے سیٹنگز میں Gemini key چاہیے؛ '
-        'ابھی پرانی آن لائن آواز چل رہی ہے۔';
+  if (old.ok) {
+    final why = geminiError.isNotEmpty
+        ? 'Microsoft: ${edge.message}؛ Gemini: $geminiError'
+        : edge.message;
+    final notice = forTest
+        ? '⚠️ خوبصورت آواز نہیں آئی ($why)، اس لیے پرانی آن لائن آواز چل رہی ہے۔'
+        : await _onceDailyNotice(
+            prefs,
+            'edge_notice_date',
+            '⚠️ آج خوبصورت آواز نہیں آئی، اس لیے پرانی آن لائن آواز چل رہی ہے۔ '
+                'یہ اطلاع دن میں ایک بار آئے گی۔',
+          );
+    return OnlineVoiceResult(true, old.message, notice: notice);
   }
   return OnlineVoiceResult(
-    true,
-    'پرانی آن لائن آواز چل رہی ہے',
-    notice: notice,
+    false,
+    'Microsoft: ${edge.message}'
+    '${geminiError.isEmpty ? '' : '؛ Gemini: $geminiError'}'
+    '؛ پرانی آواز: ${old.message}',
   );
 }
 
@@ -723,7 +1237,7 @@ class _SplashPageState extends State<SplashPage>
             ),
             const SizedBox(height: 6),
             const Text(
-              'Your AI Assistant · v3.3.3',
+              'Your AI Assistant · v3.3.4',
               style: TextStyle(fontSize: 18, color: Colors.white70),
             ),
             const SizedBox(height: 44),
@@ -2033,7 +2547,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'بغیر key کے بھی ایپ پوری چلتی ہے، مگر خوبصورت آواز، ذہین گفتگو اور تصویر دیکھنے کے لیے مفت Gemini key لگائیں:\n'
+            'بغیر key کے بھی ایپ پوری چلتی ہے اور خوبصورت اردو آواز بھی آتی ہے۔ ذہین گفتگو اور تصویر دیکھنے کے لیے مفت Gemini key لگائیں:\n'
             '1) براؤزر میں aistudio.google.com کھولیں\n'
             '2) اپنے Google اکاؤنٹ سے لاگ اِن کریں\n'
             '3) "Get API key" دبائیں، پھر "Create API key"\n'
@@ -2134,12 +2648,12 @@ class _SettingsPageState extends State<SettingsPage> {
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
             ),
             subtitle: const Text(
-              'آن ہو تو پہلے آپ کی Gemini key سے خوبصورت آواز آئے گی۔ '
-              'اس کے لیے اوپر Gemini key محفوظ ہونا ضروری ہے۔ '
-              'صرف جواب کا متن آواز بننے کے لیے Google کو جاتا ہے؛ '
-              'key اور آپ کے نوٹس فون میں ہی رہتے ہیں۔ '
-              'Gemini آواز نہ آئے تو پرانی آن لائن آواز، اور وہ بھی نہ آئے '
-              'تو فون والی آواز چلے گی، وجہ اسکرین پر لکھا آئے گا۔',
+              'آن ہو تو Microsoft کی مفت پاکستانی اردو آواز آئے گی '
+              '(عظمیٰ/اسد)، اس کے لیے کوئی key نہیں چاہیے۔ '
+              'صرف جواب کا متن آواز بننے کے لیے Microsoft کو جاتا ہے؛ '
+              'آپ کے نوٹس فون میں ہی رہتے ہیں۔ '
+              'یہ آواز نہ آئے تو Gemini key والی آواز، پھر پرانی آن لائن '
+              'آواز، اور آخر میں فون والی آواز چلے گی۔',
               style: TextStyle(height: 1.8),
             ),
             value: _onlineVoice,
@@ -2181,9 +2695,10 @@ class _SettingsPageState extends State<SettingsPage> {
             'کوئی ٹریکنگ نہیں، اور آپ کا کوئی ڈیٹا کہیں اپ لوڈ نہیں ہوتا۔ '
             'آپ کے نوٹس، یاد دہانیاں، سیٹنگز اور Gemini key — سب صرف '
             'آپ کے فون کی اپنی میموری میں محفوظ رہتے ہیں۔\n\n'
-            'صرف ایک بات واضح رہے: جب آپ خود Gemini سے سوال پوچھیں، '
-            'تصویر دکھائیں یا خوبصورت آواز چلائیں، تو وہ سوال، تصویر یا '
-            'جواب کا متن Google Gemini کو جاتا ہے۔ key صرف فون میں رہتی ہے۔ '
+            'صرف ایک بات واضح رہے: جب آپ خود Gemini سے سوال پوچھیں یا '
+            'تصویر دکھائیں تو وہ سوال یا تصویر Google Gemini کو جاتی ہے، '
+            'اور خوبصورت آواز کے لیے صرف جواب کا متن Microsoft کو جاتا ہے۔ '
+            'key صرف فون میں رہتی ہے۔ '
             'اگر آپ key نہ لگائیں اور آن لائن آواز بند رکھیں تو ایپ مکمل '
             'آف لائن چلتی ہے اور آپ کا ڈیٹا فون سے باہر بالکل نہیں جاتا۔',
             style: TextStyle(fontSize: 16, height: 1.9),
