@@ -1,4 +1,4 @@
-// دوست v3.3.2 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
+// دوست v3.3.3 — علی کا آواز والا مددگار (MYRA جیسی خصوصیات، بالکل مفت)
 // آف لائن کمانڈز + اپنی مفت Gemini key سے ذہین گفتگو اور کیمرہ نظر۔
 // key صرف فون میں رہتی ہے، کوڈ میں کہیں نہیں لکھی۔
 import 'dart:async';
@@ -52,22 +52,22 @@ Future<void> main() async {
     FlutterError.presentError(details);
   };
   ErrorWidget.builder = (details) => const MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          backgroundColor: Color(0xFF050B1E),
-          body: Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'معذرت علی، ایپ میں ایک خرابی آ گئی ہے۔\n'
-                'ایپ بند کر کے دوبارہ کھولیں۔',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 20, height: 1.8),
-              ),
-            ),
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      backgroundColor: Color(0xFF050B1E),
+      body: Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'معذرت علی، ایپ میں ایک خرابی آ گئی ہے۔\n'
+            'ایپ بند کر کے دوبارہ کھولیں۔',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 20, height: 1.8),
           ),
         ),
-      );
+      ),
+    ),
+  );
   // ایپ پہلے کھلے گی؛ بیک گراؤنڈ سروس بعد میں لگے گی۔
   // پہلے سروس کا انتظار ہوتا تھا، وہ رک جائے تو اسکرین ہی نہیں آتی تھی۔
   runApp(const DostApp());
@@ -77,8 +77,7 @@ Future<void> main() async {
 /// بیک گراؤنڈ سروس محفوظ طریقے سے لگائیں — خرابی آئے تو ایپ چلتی رہے۔
 Future<void> _configureBackgroundServiceSafely() async {
   try {
-    await _configureBackgroundService()
-        .timeout(const Duration(seconds: 10));
+    await _configureBackgroundService().timeout(const Duration(seconds: 10));
   } catch (_) {
     // سروس نہ لگے تو بھی ایپ عام طریقے سے چلے گی۔
   }
@@ -106,21 +105,25 @@ Future<void> _configureBackgroundService() async {
 @pragma('vm:entry-point')
 void _onBackgroundStart(ServiceInstance service) async {
   try {
-  if (service is AndroidServiceInstance) {
-    service.setAsForegroundService();
-    service.setForegroundNotificationInfo(
-        title: 'دوست', content: 'دوست سن رہا ہے');
-  }
-  service.on('stop').listen((_) => service.stopSelf());
-  // نوٹیفکیشن تازہ رکھیں تاکہ سروس چلتی رہے۔
-  Timer.periodic(const Duration(minutes: 1), (_) {
-    try {
-      if (service is AndroidServiceInstance) {
-        service.setForegroundNotificationInfo(
-            title: 'دوست', content: 'دوست سن رہا ہے');
-      }
-    } catch (_) {}
-  });
+    if (service is AndroidServiceInstance) {
+      service.setAsForegroundService();
+      service.setForegroundNotificationInfo(
+        title: 'دوست',
+        content: 'دوست سن رہا ہے',
+      );
+    }
+    service.on('stop').listen((_) => service.stopSelf());
+    // نوٹیفکیشن تازہ رکھیں تاکہ سروس چلتی رہے۔
+    Timer.periodic(const Duration(minutes: 1), (_) {
+      try {
+        if (service is AndroidServiceInstance) {
+          service.setForegroundNotificationInfo(
+            title: 'دوست',
+            content: 'دوست سن رہا ہے',
+          );
+        }
+      } catch (_) {}
+    });
   } catch (_) {
     // سروس میں خرابی آئے تو ایپ پر اثر نہیں پڑے گا۔
   }
@@ -130,21 +133,27 @@ void _onBackgroundStart(ServiceInstance service) async {
 class OnlineVoiceResult {
   final bool ok;
   final String message;
-  const OnlineVoiceResult(this.ok, this.message);
+
+  /// آواز چل جائے مگر راستہ بدلنا پڑے تو یہ وجہ اسکرین پر نظر آئے گی۔
+  final String notice;
+  const OnlineVoiceResult(this.ok, this.message, {this.notice = ''});
 }
 
-/// آن لائن خوبصورت اردو آواز (مفت، بغیر key)۔
+/// پرانی مفت آن لائن آواز (بغیر key) — Gemini نہ چلے تو متبادل۔
 /// صرف جواب کا متن آواز بننے کے لیے Google کو جاتا ہے۔
-/// تینوں آوازوں کا فرق آن لائن بھی رہے: نرم تیز/ہلکی، مردانہ آہستہ/بھاری، عام درمیانی۔
-Future<OnlineVoiceResult> _speakOnline(String text, AudioPlayer player,
-    {String? preset}) async {
+/// تینوں آوازوں کا فرق اس میں بھی رہے: نرم تیز/ہلکی، مردانہ آہستہ/بھاری، عام درمیانی۔
+Future<OnlineVoiceResult> _speakTranslateOnline(
+  String text,
+  AudioPlayer player, {
+  String? preset,
+}) async {
   final prefs = await SharedPreferences.getInstance();
   final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
   final playbackRate = name == 'نرم آواز'
       ? 1.18
       : name == 'مردانہ آواز'
-          ? 0.82
-          : 1.0;
+      ? 0.82
+      : 1.0;
   try {
     final clean = text.replaceAll(RegExp(r'[#*_`]'), ' ').trim();
     if (clean.isEmpty) {
@@ -172,13 +181,18 @@ Future<OnlineVoiceResult> _speakOnline(String text, AudioPlayer player,
             'q': part,
             'tl': 'ur',
           });
-          final res = await http.get(uri, headers: {
-            'User-Agent':
-                'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 '
-                    '(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
-            'Referer': 'https://translate.google.com/',
-            'Accept': 'audio/mpeg,*/*',
-          }).timeout(const Duration(seconds: 25));
+          final res = await http
+              .get(
+                uri,
+                headers: {
+                  'User-Agent':
+                      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 '
+                      '(KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+                  'Referer': 'https://translate.google.com/',
+                  'Accept': 'audio/mpeg,*/*',
+                },
+              )
+              .timeout(const Duration(seconds: 25));
           if (res.statusCode == 200 && res.bodyBytes.length >= 1000) {
             audio = res.bodyBytes;
             break;
@@ -197,11 +211,321 @@ Future<OnlineVoiceResult> _speakOnline(String text, AudioPlayer player,
       await player.setPlaybackRate(playbackRate);
       await done.timeout(const Duration(seconds: 90));
     }
-    return const OnlineVoiceResult(true, 'آن لائن خوبصورت آواز چل رہی ہے');
+    return const OnlineVoiceResult(true, 'پرانی آن لائن آواز چل رہی ہے');
   } catch (e) {
-    return const OnlineVoiceResult(
-        false, 'آن لائن آواز چل نہیں سکی');
+    return const OnlineVoiceResult(false, 'آن لائن آواز چل نہیں سکی');
   }
+}
+
+/// Gemini آواز کے ماڈل — موجودہ ماڈل پہلے، ہلکا ماڈل متبادل۔
+/// پرانے preview TTS ماڈل بند ہو چکے ہیں، اس لیے وہ استعمال نہیں ہوں گے۔
+const _geminiTtsModels = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+
+/// ہر پسند کے لیے الگ Gemini آواز اور لہجہ، تاکہ تینوں سننے میں الگ لگیں۔
+({String voice, String style, double rate}) _geminiVoiceFor(String name) {
+  switch (name) {
+    case 'مردانہ آواز':
+      return (
+        voice: 'Orus',
+        style:
+            'Speak in clear, natural Pakistani Urdu pronunciation with a '
+            'warm, confident adult male tone and a calm, slightly slow pace. '
+            'If the text is Roman Urdu, pronounce it as Urdu words, not as '
+            'English spelling. Read only the supplied text.',
+        rate: 0.96,
+      );
+    case 'عام آواز':
+      return (
+        voice: 'Kore',
+        style:
+            'Speak in clear, natural Pakistani Urdu pronunciation with a '
+            'friendly, balanced tone and normal pace. If the text is Roman '
+            'Urdu, pronounce it as Urdu words, not as English spelling. '
+            'Read only the supplied text.',
+        rate: 1.0,
+      );
+    case 'نرم آواز':
+    default:
+      return (
+        voice: 'Aoede',
+        style:
+            'Speak in clear, natural Pakistani Urdu pronunciation with a '
+            'soft, warm, gentle and beautiful tone at a relaxed pace. '
+            'Pronounce every Urdu word correctly. If the text is Roman Urdu, '
+            'pronounce it as Urdu words, not as English spelling. '
+            'Read only the supplied text.',
+        rate: 1.0,
+      );
+  }
+}
+
+/// لمبے جواب کو جملوں کے حساب سے چھوٹے حصوں میں بانٹیں۔
+List<String> _voiceChunks(String text, int maxLength) {
+  final clean = text.replaceAll(RegExp(r'[#*_`]'), ' ').trim();
+  if (clean.isEmpty) return const [];
+  final chunks = <String>[];
+  var rest = clean;
+  while (rest.length > maxLength) {
+    var cut = -1;
+    for (final mark in ['۔', '؟', '!', '.', '\n']) {
+      final at = rest.lastIndexOf(mark, maxLength);
+      if (at > cut) cut = at;
+    }
+    if (cut < maxLength ~/ 3) cut = rest.lastIndexOf(' ', maxLength);
+    if (cut < maxLength ~/ 3) cut = maxLength - 1;
+    chunks.add(rest.substring(0, cut + 1).trim());
+    rest = rest.substring(cut + 1).trim();
+  }
+  if (rest.isNotEmpty) chunks.add(rest);
+  return chunks.where((e) => e.isNotEmpty).toList();
+}
+
+/// Gemini کبھی WAV اور کبھی خام PCM بھیجتا ہے؛ PCM ہو تو WAV سرنامہ لگائیں۔
+Uint8List _playableGeminiAudio(Uint8List bytes, String mimeType) {
+  final isWav =
+      bytes.length >= 4 &&
+      bytes[0] == 0x52 && // R
+      bytes[1] == 0x49 && // I
+      bytes[2] == 0x46 && // F
+      bytes[3] == 0x46; // F
+  if (isWav) return bytes;
+
+  final lowerMime = mimeType.toLowerCase();
+  final looksPcm =
+      lowerMime.contains('l16') ||
+      lowerMime.contains('pcm') ||
+      lowerMime.contains('audio/wav') ||
+      lowerMime.contains('audio/x-wav');
+  if (!looksPcm) return bytes;
+
+  var sampleRate = 24000;
+  final rateMatch = RegExp(r'rate=(\d+)').firstMatch(lowerMime);
+  if (rateMatch != null) {
+    sampleRate = int.tryParse(rateMatch.group(1)!) ?? sampleRate;
+  }
+  const channels = 1;
+  const bitsPerSample = 16;
+  final byteRate = sampleRate * channels * bitsPerSample ~/ 8;
+  const blockAlign = channels * bitsPerSample ~/ 8;
+  final header = ByteData(44);
+  void writeAscii(int offset, String value) {
+    for (var i = 0; i < value.length; i++) {
+      header.setUint8(offset + i, value.codeUnitAt(i));
+    }
+  }
+
+  writeAscii(0, 'RIFF');
+  header.setUint32(4, 36 + bytes.length, Endian.little);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  header.setUint32(16, 16, Endian.little);
+  header.setUint16(20, 1, Endian.little); // PCM
+  header.setUint16(22, channels, Endian.little);
+  header.setUint32(24, sampleRate, Endian.little);
+  header.setUint32(28, byteRate, Endian.little);
+  header.setUint16(32, blockAlign, Endian.little);
+  header.setUint16(34, bitsPerSample, Endian.little);
+  writeAscii(36, 'data');
+  header.setUint32(40, bytes.length, Endian.little);
+  return Uint8List.fromList([...header.buffer.asUint8List(), ...bytes]);
+}
+
+String _geminiVoiceError(int statusCode, String body) {
+  final lower = body.toLowerCase();
+  if (statusCode == 400 || statusCode == 401 || statusCode == 403) {
+    if (lower.contains('api key') ||
+        lower.contains('api_key') ||
+        lower.contains('permission') ||
+        lower.contains('unauthenticated')) {
+      return 'Gemini key یا اس کی اجازت درست نہیں لگ رہی';
+    }
+    return 'Gemini آواز کی درخواست قبول نہیں ہوئی ($statusCode)';
+  }
+  if (statusCode == 404) return 'Gemini آواز کا ماڈل نہیں ملا';
+  if (statusCode == 429) return 'Gemini آواز کی مفت حد پوری ہو گئی ہے';
+  if (statusCode >= 500) {
+    return 'Google کی طرف سے آواز کا مسئلہ ہے ($statusCode)';
+  }
+  return 'Gemini آواز نہیں آئی ($statusCode)';
+}
+
+/// علی کی اپنی Gemini key سے خوبصورت آواز۔
+/// key صرف فون سے سیدھی Google کو جاتی ہے؛ نہ لاگ ہوتی ہے نہ کہیں محفوظ۔
+Future<OnlineVoiceResult> _speakGeminiOnline(
+  String text,
+  AudioPlayer player,
+  String key, {
+  String? preset,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final name = preset ?? _prefsString(prefs, 'voice_name', 'نرم آواز');
+  final choice = _geminiVoiceFor(name);
+  final chunks = _voiceChunks(text, 420);
+  if (chunks.isEmpty) {
+    return const OnlineVoiceResult(false, 'متن خالی تھا');
+  }
+
+  for (final chunk in chunks) {
+    Uint8List? audio;
+    var lastError = 'Gemini آواز نہیں آئی';
+
+    for (final model in _geminiTtsModels) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse(
+                'https://generativelanguage.googleapis.com/v1beta/'
+                'models/$model:generateContent',
+              ),
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': key.trim(),
+              },
+              body: jsonEncode({
+                'contents': [
+                  {
+                    'role': 'user',
+                    'parts': [
+                      {
+                        'text': chunk,
+                        'speechMetadata': {'style': choice.style},
+                      },
+                    ],
+                  },
+                ],
+                'generationConfig': {
+                  'responseModalities': ['AUDIO'],
+                  'speechConfig': {
+                    'voiceConfig': {
+                      'prebuiltVoiceConfig': {'voiceName': choice.voice},
+                    },
+                  },
+                },
+              }),
+            )
+            .timeout(const Duration(seconds: 60));
+
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final candidates = data['candidates'] as List?;
+          final parts = candidates != null && candidates.isNotEmpty
+              ? (candidates.first as Map?)?['content']?['parts'] as List?
+              : null;
+          for (final part in parts ?? const []) {
+            if (part is! Map) continue;
+            final inline = part['inlineData'];
+            if (inline is! Map) continue;
+            final encoded = inline['data'];
+            if (encoded is! String || encoded.isEmpty) continue;
+            final decoded = base64Decode(encoded);
+            if (decoded.length < 1000) continue;
+            audio = _playableGeminiAudio(
+              decoded,
+              '${inline['mimeType'] ?? ''}',
+            );
+            break;
+          }
+          if (audio != null) break;
+          lastError = 'Gemini سے آواز خالی آئی';
+          continue;
+        }
+
+        lastError = _geminiVoiceError(res.statusCode, res.body);
+        // key، اجازت یا مفت حد کا مسئلہ دوسرے ماڈل سے بھی حل نہیں ہوگا۔
+        if (res.statusCode == 400 ||
+            res.statusCode == 401 ||
+            res.statusCode == 403 ||
+            res.statusCode == 429) {
+          return OnlineVoiceResult(false, lastError);
+        }
+        // 404 یا Google کی عارضی خرابی ہو تو ہلکا ماڈل آزمائیں۔
+      } on TimeoutException {
+        return const OnlineVoiceResult(
+          false,
+          'انٹرنیٹ بہت سست ہے، Gemini آواز وقت پر نہیں آئی',
+        );
+      } catch (_) {
+        return const OnlineVoiceResult(
+          false,
+          'انٹرنیٹ نہیں چل رہا لگتا ہے، Gemini آواز نہیں آئی',
+        );
+      }
+    }
+
+    if (audio == null) return OnlineVoiceResult(false, lastError);
+    try {
+      await player.stop();
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setVolume(1.0);
+      final done = player.onPlayerComplete.first;
+      await player.play(BytesSource(audio));
+      await player.setPlaybackRate(choice.rate);
+      await done.timeout(const Duration(seconds: 120));
+    } catch (_) {
+      return const OnlineVoiceResult(
+        false,
+        'Gemini آواز آ گئی مگر فون پر چل نہیں سکی',
+      );
+    }
+  }
+  return const OnlineVoiceResult(true, 'Gemini خوبصورت آواز چل رہی ہے');
+}
+
+/// آواز کا اصل راستہ: پہلے Gemini، پھر پرانی آن لائن آواز۔
+/// راستہ بدلے تو وجہ خاموش نہیں رہے گی۔
+Future<OnlineVoiceResult> _speakOnline(
+  String text,
+  AudioPlayer player, {
+  String? preset,
+  bool forTest = false,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final key = _prefsString(prefs, 'gemini_key', '').trim();
+
+  if (key.isNotEmpty) {
+    final gemini = await _speakGeminiOnline(text, player, key, preset: preset);
+    if (gemini.ok) return gemini;
+
+    final old = await _speakTranslateOnline(text, player, preset: preset);
+    if (old.ok) {
+      return OnlineVoiceResult(
+        true,
+        'پرانی آن لائن آواز چل رہی ہے',
+        notice:
+            '⚠️ Gemini خوبصورت آواز نہیں آئی (${gemini.message})، '
+            'اس لیے پرانی آن لائن آواز چل رہی ہے۔',
+      );
+    }
+    return OnlineVoiceResult(
+      false,
+      'Gemini آواز: ${gemini.message}؛ پرانی آواز: ${old.message}',
+    );
+  }
+
+  final old = await _speakTranslateOnline(text, player, preset: preset);
+  if (!old.ok) {
+    return OnlineVoiceResult(
+      false,
+      'خوبصورت آواز کے لیے Gemini key نہیں ہے؛ پرانی آواز: ${old.message}',
+    );
+  }
+
+  var notice = '';
+  if (forTest) {
+    notice =
+        '⚠️ Gemini key نہیں ہے، اس لیے پرانی آن لائن آواز چل رہی ہے۔ '
+        'خوبصورت آواز کے لیے اوپر Gemini key محفوظ کریں۔';
+  } else if (!_prefsBool(prefs, 'gemini_voice_notice_v333', false)) {
+    await prefs.setBool('gemini_voice_notice_v333', true);
+    notice =
+        '⚠️ خوبصورت آواز کے لیے سیٹنگز میں Gemini key چاہیے؛ '
+        'ابھی پرانی آن لائن آواز چل رہی ہے۔';
+  }
+  return OnlineVoiceResult(
+    true,
+    'پرانی آن لائن آواز چل رہی ہے',
+    notice: notice,
+  );
 }
 
 const _bg = Color(0xFF050B1E);
@@ -218,8 +542,12 @@ const _voicePresets = <String, List<double>>{
   'عام آواز': [1.0, 0.47],
 };
 
-Future<void> _applyTtsVoice(FlutterTts tts,
-    {String? preset, double? pitch, double? rate}) async {
+Future<void> _applyTtsVoice(
+  FlutterTts tts, {
+  String? preset,
+  double? pitch,
+  double? rate,
+}) async {
   final p = await SharedPreferences.getInstance();
   // پرانی بھاری آواز والی سیٹنگ ایک بار نرم آواز سے بدل دیں۔
   if (!_prefsBool(p, 'voice_v331', false)) {
@@ -231,40 +559,40 @@ Future<void> _applyTtsVoice(FlutterTts tts,
   final name = preset ?? _prefsString(p, 'voice_name', 'نرم آواز');
   final values = _voicePresets[name] ?? _voicePresets['نرم آواز']!;
   try {
-  await tts.setLanguage('ur-PK');
-  await tts.setVolume(1.0);
-  // فون میں اردو آواز موجود ہو تو پسند کے مطابق چننے کی کوشش کریں۔
-  try {
-    final voices = await tts.getVoices;
-    if (voices is List) {
-      final urduVoices = voices.where((v) {
-        if (v is! Map) return false;
-        final locale = '${v['locale'] ?? ''}'.toLowerCase();
-        return locale.startsWith('ur');
-      }).toList();
-      Map? chosen;
-      for (final v in urduVoices) {
-        final n = '${(v as Map)['name'] ?? ''}'.toLowerCase();
-        final female = n.contains('female') || n.contains('woman');
-        final male = n.contains('male') || n.contains('man');
-        if (name == 'نرم آواز' && female) chosen = v;
-        if (name == 'مردانہ آواز' && male && !female) chosen = v;
-        if (chosen != null) break;
+    await tts.setLanguage('ur-PK');
+    await tts.setVolume(1.0);
+    // فون میں اردو آواز موجود ہو تو پسند کے مطابق چننے کی کوشش کریں۔
+    try {
+      final voices = await tts.getVoices;
+      if (voices is List) {
+        final urduVoices = voices.where((v) {
+          if (v is! Map) return false;
+          final locale = '${v['locale'] ?? ''}'.toLowerCase();
+          return locale.startsWith('ur');
+        }).toList();
+        Map? chosen;
+        for (final v in urduVoices) {
+          final n = '${(v as Map)['name'] ?? ''}'.toLowerCase();
+          final female = n.contains('female') || n.contains('woman');
+          final male = n.contains('male') || n.contains('man');
+          if (name == 'نرم آواز' && female) chosen = v;
+          if (name == 'مردانہ آواز' && male && !female) chosen = v;
+          if (chosen != null) break;
+        }
+        chosen ??= urduVoices.isNotEmpty ? urduVoices.first as Map : null;
+        if (chosen != null) {
+          await tts.setVoice({
+            'name': '${chosen['name']}',
+            'locale': '${chosen['locale']}',
+          });
+        }
       }
-      chosen ??= urduVoices.isNotEmpty ? urduVoices.first as Map : null;
-      if (chosen != null) {
-        await tts.setVoice({
-          'name': '${chosen['name']}',
-          'locale': '${chosen['locale']}',
-        });
-      }
+    } catch (_) {
+      // آواز نہ ملے تو فون کی عام اردو آواز ہی چلے گی۔
     }
-  } catch (_) {
-    // آواز نہ ملے تو فون کی عام اردو آواز ہی چلے گی۔
-  }
-  // اونچائی اور رفتار آواز چننے کے بعد لگائیں، ورنہ فون انہیں واپس عام کر دیتا ہے۔
-  await tts.setPitch(pitch ?? values[0]);
-  await tts.setSpeechRate(rate ?? values[1]);
+    // اونچائی اور رفتار آواز چننے کے بعد لگائیں، ورنہ فون انہیں واپس عام کر دیتا ہے۔
+    await tts.setPitch(pitch ?? values[0]);
+    await tts.setSpeechRate(rate ?? values[1]);
   } catch (_) {
     // آواز کی سیٹنگ نہ لگے تو بھی ایپ چلتی رہے گی۔
   }
@@ -282,7 +610,9 @@ class DostApp extends StatelessWidget {
         brightness: Brightness.dark,
         fontFamily: 'UrduFont',
         colorScheme: ColorScheme.fromSeed(
-            seedColor: _green2, brightness: Brightness.dark),
+          seedColor: _green2,
+          brightness: Brightness.dark,
+        ),
         scaffoldBackgroundColor: _bg,
       ),
       home: const SplashPage(),
@@ -311,8 +641,9 @@ class _SplashPageState extends State<SplashPage>
   void initState() {
     super.initState();
     _anim = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 2200))
-      ..forward();
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..forward();
     _go();
   }
 
@@ -331,7 +662,9 @@ class _SplashPageState extends State<SplashPage>
       MaterialPageRoute(
         builder: (_) => onboarded
             ? const Directionality(
-                textDirection: TextDirection.rtl, child: HomePage())
+                textDirection: TextDirection.rtl,
+                child: HomePage(),
+              )
             : const PermissionsPage(),
       ),
     );
@@ -354,7 +687,9 @@ class _SplashPageState extends State<SplashPage>
             AnimatedBuilder(
               animation: _anim,
               builder: (_, child) => Transform.scale(
-                  scale: 0.9 + _anim.value * 0.15, child: child),
+                scale: 0.9 + _anim.value * 0.15,
+                child: child,
+              ),
               child: Container(
                 width: 150,
                 height: 150,
@@ -367,24 +702,30 @@ class _SplashPageState extends State<SplashPage>
                   ),
                   boxShadow: [
                     BoxShadow(
-                        color: _purple.withOpacity(0.65),
-                        blurRadius: 45,
-                        spreadRadius: 6),
+                      color: _purple.withOpacity(0.65),
+                      blurRadius: 45,
+                      spreadRadius: 6,
+                    ),
                   ],
                 ),
                 child: const Icon(Icons.mic, size: 72, color: Colors.white),
               ),
             ),
             const SizedBox(height: 34),
-            const Text('Dost',
-                style: TextStyle(
-                    fontSize: 56,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    letterSpacing: 1.5)),
+            const Text(
+              'Dost',
+              style: TextStyle(
+                fontSize: 56,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                letterSpacing: 1.5,
+              ),
+            ),
             const SizedBox(height: 6),
-            const Text('Your AI Assistant · v3.3.2',
-                style: TextStyle(fontSize: 18, color: Colors.white70)),
+            const Text(
+              'Your AI Assistant · v3.3.3',
+              style: TextStyle(fontSize: 18, color: Colors.white70),
+            ),
             const SizedBox(height: 44),
             SizedBox(
               width: 220,
@@ -426,32 +767,48 @@ Widget _onboardScaffold({
             child: ListView(
               padding: const EdgeInsets.fromLTRB(22, 26, 22, 10),
               children: [
-                Row(children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(
-                      gradient:
-                          const LinearGradient(colors: [_green2, _purple]),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(step,
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [_green2, _purple],
+                        ),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        step,
                         style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13)),
-                  ),
-                ]),
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 18),
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 16, color: Colors.white70, height: 1.5)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: Colors.white70,
+                    height: 1.5,
+                  ),
+                ),
                 const SizedBox(height: 22),
                 ...children,
               ],
@@ -459,36 +816,45 @@ Widget _onboardScaffold({
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
-            child: Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onDecline,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white70,
-                    side: const BorderSide(color: Colors.white30),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onDecline,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: const BorderSide(color: Colors.white30),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      'Decline',
+                      style: TextStyle(fontSize: 16),
+                    ),
                   ),
-                  child: const Text('Decline', style: TextStyle(fontSize: 16)),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  onPressed: onAccept,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _purple,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+                const SizedBox(width: 14),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: onAccept,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _purple,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(
+                      acceptLabel,
+                      style: const TextStyle(fontSize: 16),
+                    ),
                   ),
-                  child:
-                      Text(acceptLabel, style: const TextStyle(fontSize: 16)),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ),
         ],
       ),
@@ -496,8 +862,12 @@ Widget _onboardScaffold({
   );
 }
 
-Widget _infoCard(IconData icon, String title, String body,
-    {bool needed = false}) {
+Widget _infoCard(
+  IconData icon,
+  String title,
+  String body, {
+  bool needed = false,
+}) {
   return Container(
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(16),
@@ -506,45 +876,66 @@ Widget _infoCard(IconData icon, String title, String body,
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: Colors.white10),
     ),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [_green2, _purple]),
-          borderRadius: BorderRadius.circular(14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [_green2, _purple]),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: Colors.white, size: 24),
         ),
-        child: Icon(icon, color: Colors.white, size: 24),
-      ),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-            ),
-            if (needed)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _purple.withOpacity(0.25),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: const Text('Zaroori',
-                    style: TextStyle(fontSize: 12, color: Colors.white)),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  if (needed)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _purple.withOpacity(0.25),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: const Text(
+                        'Zaroori',
+                        style: TextStyle(fontSize: 12, color: Colors.white),
+                      ),
+                    ),
+                ],
               ),
-          ]),
-          const SizedBox(height: 5),
-          Text(body,
-              style: const TextStyle(
-                  fontSize: 14.5, color: Colors.white70, height: 1.5)),
-        ]),
-      ),
-    ]),
+              const SizedBox(height: 5),
+              Text(
+                body,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: Colors.white70,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -554,14 +945,17 @@ void _declineDialog(BuildContext context) {
     builder: (ctx) => AlertDialog(
       backgroundColor: _card,
       title: const Text('Theek hai, koi zabardasti nahi'),
-      content: const Text('Dost aapki marzi ke baghair kuch nahi karega. '
-          'Jab dil kare, app dobara khol kar Accept kar dein — '
-          'sirf microphone aur camera ki ijazat asal mein maangi jayegi, '
-          'woh bhi jab aap khud woh feature istemal karein.'),
+      content: const Text(
+        'Dost aapki marzi ke baghair kuch nahi karega. '
+        'Jab dil kare, app dobara khol kar Accept kar dein — '
+        'sirf microphone aur camera ki ijazat asal mein maangi jayegi, '
+        'woh bhi jab aap khud woh feature istemal karein.',
+      ),
       actions: [
         FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Samajh gaya')),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Samajh gaya'),
+        ),
       ],
     ),
   );
@@ -581,26 +975,52 @@ class PermissionsPage extends StatelessWidget {
           'istemal hoti hai wahi maangi jayegi, baqi sirf maloomat ke liye hain.',
       onDecline: () => _declineDialog(context),
       onAccept: () => Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => const PrivacyPage())),
+        context,
+        MaterialPageRoute(builder: (_) => const PrivacyPage()),
+      ),
       children: [
-        _infoCard(Icons.mic, 'Microphone',
-            'Aapki awaaz sunna zaroori hai, warna Dost aapki baat samajh hi nahi sakta. Sirf jab aap mic dabate hain tab sunta hai.',
-            needed: true),
-        _infoCard(Icons.photo_camera, 'Camera',
-            'Jab aap khud tasveer dikhayein to Dost dekh kar bata sakta hai ke is mein kya hai.',
-            needed: true),
-        _infoCard(Icons.call, 'Phone Calls / Call Log',
-            'Sirf tab jab aap kahein "call karo" — number aap khud bolte hain. Call log Dost nahi parhta.'),
-        _infoCard(Icons.contacts, 'Contacts',
-            'Abhi istemal nahi hota. Aindah naam bol kar call karne ke liye optional hoga, aapki marzi se.'),
-        _infoCard(Icons.location_on, 'Location',
-            'Abhi istemal nahi hoti. Dost aapki location track nahi karta.'),
-        _infoCard(Icons.notifications, 'Notifications',
-            'Yaad-dahani ke waqt par aapko batane ke liye, sirf agar aap ijazat dein.'),
-        _infoCard(Icons.calendar_month, 'Calendar / Alarms / Reminders',
-            'Aapki yaad-dahaniyan phone mein hi save hoti hain. Calendar Dost nahi parhta.'),
-        _infoCard(Icons.settings, 'System Settings / DND',
-            'Abhi istemal nahi hota. Dost aapki phone settings khud nahi badalta.'),
+        _infoCard(
+          Icons.mic,
+          'Microphone',
+          'Aapki awaaz sunna zaroori hai, warna Dost aapki baat samajh hi nahi sakta. Sirf jab aap mic dabate hain tab sunta hai.',
+          needed: true,
+        ),
+        _infoCard(
+          Icons.photo_camera,
+          'Camera',
+          'Jab aap khud tasveer dikhayein to Dost dekh kar bata sakta hai ke is mein kya hai.',
+          needed: true,
+        ),
+        _infoCard(
+          Icons.call,
+          'Phone Calls / Call Log',
+          'Sirf tab jab aap kahein "call karo" — number aap khud bolte hain. Call log Dost nahi parhta.',
+        ),
+        _infoCard(
+          Icons.contacts,
+          'Contacts',
+          'Abhi istemal nahi hota. Aindah naam bol kar call karne ke liye optional hoga, aapki marzi se.',
+        ),
+        _infoCard(
+          Icons.location_on,
+          'Location',
+          'Abhi istemal nahi hoti. Dost aapki location track nahi karta.',
+        ),
+        _infoCard(
+          Icons.notifications,
+          'Notifications',
+          'Yaad-dahani ke waqt par aapko batane ke liye, sirf agar aap ijazat dein.',
+        ),
+        _infoCard(
+          Icons.calendar_month,
+          'Calendar / Alarms / Reminders',
+          'Aapki yaad-dahaniyan phone mein hi save hoti hain. Calendar Dost nahi parhta.',
+        ),
+        _infoCard(
+          Icons.settings,
+          'System Settings / DND',
+          'Abhi istemal nahi hota. Dost aapki phone settings khud nahi badalta.',
+        ),
       ],
     );
   }
@@ -617,19 +1037,31 @@ class PrivacyPage extends StatelessWidget {
       subtitle: 'Aapka Data Sirf Aapke Phone Mein',
       onDecline: () => _declineDialog(context),
       onAccept: () => Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => const IdentityPage())),
+        context,
+        MaterialPageRoute(builder: (_) => const IdentityPage()),
+      ),
       children: [
-        _infoCard(Icons.phone_android, 'Sab kuch phone mein',
-            'Aapke notes, yaad-dahaniyan, settings aur Gemini key — sab sirf aapke phone ki apni memory mein save hote hain.'),
-        _infoCard(Icons.cloud_off, 'Hamara koi server nahi',
-            'Dost ka apna koi server nahi hai. Koi data collect nahi hota, koi tracking ya analytics nahi, kuch kahin upload nahi hota.'),
         _infoCard(
-            Icons.key,
-            'Gemini API ki wazahat',
-            'Sirf ek baat saaf rahe: jab aap khud Gemini se sawal poochhein ya tasveer dikhayein, to woh sawal ya tasveer jawab ke liye Google Gemini ko jati hai. '
-                'Agar aap key na lagayein to app mukammal offline chalti hai aur data phone se bahar bilkul nahi jata.'),
-        _infoCard(Icons.lock, 'Key aapki, sirf aapke paas',
-            'Gemini key sirf aapke phone mein rehti hai, app ke code mein kahin nahi likhi. Kisi ko na bhejein.'),
+          Icons.phone_android,
+          'Sab kuch phone mein',
+          'Aapke notes, yaad-dahaniyan, settings aur Gemini key — sab sirf aapke phone ki apni memory mein save hote hain.',
+        ),
+        _infoCard(
+          Icons.cloud_off,
+          'Hamara koi server nahi',
+          'Dost ka apna koi server nahi hai. Koi data collect nahi hota, koi tracking ya analytics nahi, kuch kahin upload nahi hota.',
+        ),
+        _infoCard(
+          Icons.key,
+          'Gemini API ki wazahat',
+          'Sirf ek baat saaf rahe: jab aap khud Gemini se sawal poochhein ya tasveer dikhayein, to woh sawal ya tasveer jawab ke liye Google Gemini ko jati hai. '
+              'Agar aap key na lagayein to app mukammal offline chalti hai aur data phone se bahar bilkul nahi jata.',
+        ),
+        _infoCard(
+          Icons.lock,
+          'Key aapki, sirf aapke paas',
+          'Gemini key sirf aapke phone mein rehti hai, app ke code mein kahin nahi likhi. Kisi ko na bhejein.',
+        ),
       ],
     );
   }
@@ -656,89 +1088,118 @@ class _IdentityPageState extends State<IdentityPage> {
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        'user_name', _user.text.trim().isEmpty ? 'Ali' : _user.text.trim());
-    await prefs.setString('assistant_name',
-        _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim());
+      'user_name',
+      _user.text.trim().isEmpty ? 'Ali' : _user.text.trim(),
+    );
+    await prefs.setString(
+      'assistant_name',
+      _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim(),
+    );
     await prefs.setBool('onboarded_v32', true);
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (_) => const Directionality(
-            textDirection: TextDirection.rtl, child: HomePage()),
+          textDirection: TextDirection.rtl,
+          child: HomePage(),
+        ),
       ),
     );
   }
 
   Widget _field(String label, TextEditingController ctrl, IconData icon) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
           style: const TextStyle(
-              fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
-      const SizedBox(height: 8),
-      TextField(
-        controller: ctrl,
-        onChanged: (_) => setState(() {}),
-        style: const TextStyle(fontSize: 17, color: Colors.white),
-        decoration: InputDecoration(
-          prefixIcon: Icon(icon, color: _purple),
-          filled: true,
-          fillColor: _card,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Colors.white12),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Colors.white12),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: _purple, width: 2),
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
           ),
         ),
-      ),
-    ]);
+        const SizedBox(height: 8),
+        TextField(
+          controller: ctrl,
+          onChanged: (_) => setState(() {}),
+          style: const TextStyle(fontSize: 17, color: Colors.white),
+          decoration: InputDecoration(
+            prefixIcon: Icon(icon, color: _purple),
+            filled: true,
+            fillColor: _card,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Colors.white12),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Colors.white12),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: _purple, width: 2),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final user = _user.text.trim().isEmpty ? 'Ali' : _user.text.trim();
-    final assistant =
-        _assistant.text.trim().isEmpty ? 'Dost' : _assistant.text.trim();
+    final assistant = _assistant.text.trim().isEmpty
+        ? 'Dost'
+        : _assistant.text.trim();
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
           children: [
-            Row(children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [_green2, _purple]),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: const Text('Setup · Step 1',
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [_green2, _purple]),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'Setup · Step 1',
                     style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13)),
-              ),
-            ]),
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 18),
-            const Text('Set up your identity',
-                style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white)),
+            const Text(
+              'Set up your identity',
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
             const SizedBox(height: 8),
             const Text(
-                'Apna naam aur apne assistant ka naam rakhein. '
-                'Yeh naam sirf aapke phone mein save honge.',
-                style: TextStyle(
-                    fontSize: 16, color: Colors.white70, height: 1.5)),
+              'Apna naam aur apne assistant ka naam rakhein. '
+              'Yeh naam sirf aapke phone mein save honge.',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.white70,
+                height: 1.5,
+              ),
+            ),
             const SizedBox(height: 26),
             _field('Your Name', _user, Icons.person),
             const SizedBox(height: 20),
@@ -747,23 +1208,30 @@ class _IdentityPageState extends State<IdentityPage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [
-                  _green2.withOpacity(0.35),
-                  _purple.withOpacity(0.35),
-                ]),
+                gradient: LinearGradient(
+                  colors: [
+                    _green2.withOpacity(0.35),
+                    _purple.withOpacity(0.35),
+                  ],
+                ),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: Colors.white12),
               ),
-              child: Column(children: [
-                const Icon(Icons.waving_hand, color: _gold, size: 34),
-                const SizedBox(height: 10),
-                Text('Good morning, $user · Hey $assistant',
+              child: Column(
+                children: [
+                  const Icon(Icons.waving_hand, color: _gold, size: 34),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Good morning, $user · Hey $assistant',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
-              ]),
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 30),
             FilledButton(
@@ -772,10 +1240,13 @@ class _IdentityPageState extends State<IdentityPage> {
                 backgroundColor: _purple,
                 padding: const EdgeInsets.symmetric(vertical: 17),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
-              child:
-                  const Text('Save & continue', style: TextStyle(fontSize: 17)),
+              child: const Text(
+                'Save & continue',
+                style: TextStyle(fontSize: 17),
+              ),
             ),
           ],
         ),
@@ -811,8 +1282,9 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
     _pulse = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900))
-      ..repeat(reverse: true);
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
     _init();
   }
 
@@ -833,8 +1305,7 @@ class _HomePageState extends State<HomePage>
               if (mounted) setState(() => _listening = false);
             },
           )
-          .timeout(const Duration(seconds: 10),
-              onTimeout: () => false);
+          .timeout(const Duration(seconds: 10), onTimeout: () => false);
     } catch (_) {
       _ready = false;
     }
@@ -862,13 +1333,18 @@ class _HomePageState extends State<HomePage>
       assistantName = _prefsString(prefs, 'assistant_name', 'Dost');
     } catch (_) {}
     try {
-      await _say('السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
-          'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
-          'میں بتاؤں گا اس میں کیا ہے۔');
+      await _say(
+        'السلام علیکم $userName! میں آپ کا $assistantName ہوں۔ '
+        'مائیک دبا کر کچھ بھی بولیں، یا کیمرہ دبا کر تصویر دکھائیں، '
+        'میں بتاؤں گا اس میں کیا ہے۔',
+      );
     } catch (_) {
       if (mounted) {
-        _add('السلام علیکم علی! میں آپ کا دوست ہوں۔ '
-            'آواز میں خرابی آ گئی ہے، مگر ایپ کھل گئی ہے۔', false);
+        _add(
+          'السلام علیکم علی! میں آپ کا دوست ہوں۔ '
+          'آواز میں خرابی آ گئی ہے، مگر ایپ کھل گئی ہے۔',
+          false,
+        );
       }
     }
   }
@@ -884,8 +1360,11 @@ class _HomePageState extends State<HomePage>
     setState(() => _msgs.add(Msg(text, mine)));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -912,10 +1391,16 @@ class _HomePageState extends State<HomePage>
         result = const OnlineVoiceResult(false, 'آن لائن آواز چل نہیں سکی');
       }
       if (mounted) setState(() => _speaking = false);
-      if (result.ok) return;
+      if (result.ok) {
+        if (result.notice.isNotEmpty) _add(result.notice, false);
+        return;
+      }
       // خاموش فال بیک نہیں: علی کو اسکرین پر صاف بتائیں۔
-      _add('⚠️ آن لائن آواز نہیں آئی (${result.message})، '
-          'اس لیے فون والی آواز چل رہی ہے۔', false);
+      _add(
+        '⚠️ آن لائن آواز نہیں آئی (${result.message})، '
+        'اس لیے فون والی آواز چل رہی ہے۔',
+        false,
+      );
     }
     try {
       await _applyVoice();
@@ -939,8 +1424,10 @@ class _HomePageState extends State<HomePage>
     if (!_ready) {
       _ready = await _stt.initialize();
       if (!_ready) {
-        _say('معذرت علی، مائیک کی اجازت نہیں ملی۔ '
-            'فون کی سیٹنگز میں اس ایپ کو مائیک کی اجازت دے دیں۔');
+        _say(
+          'معذرت علی، مائیک کی اجازت نہیں ملی۔ '
+          'فون کی سیٹنگز میں اس ایپ کو مائیک کی اجازت دے دیں۔',
+        );
         return;
       }
     }
@@ -979,13 +1466,16 @@ class _HomePageState extends State<HomePage>
     }
     // ویب تلاش
     if (t.contains('تلاش کرو') || t.contains('سرچ کرو')) {
-      final q =
-          raw.replaceAll(RegExp(r'تلاش کرو|سرچ کرو|کہ|کے بارے میں'), '').trim();
+      final q = raw
+          .replaceAll(RegExp(r'تلاش کرو|سرچ کرو|کہ|کے بارے میں'), '')
+          .trim();
       final query = q.isEmpty ? raw : q;
       await launchUrl(
-          Uri.parse(
-              'https://www.google.com/search?q=${Uri.encodeComponent(query)}'),
-          mode: LaunchMode.externalApplication);
+        Uri.parse(
+          'https://www.google.com/search?q=${Uri.encodeComponent(query)}',
+        ),
+        mode: LaunchMode.externalApplication,
+      );
       await _say('جی علی، گوگل پر تلاش کھول دی ہے: $query');
       return;
     }
@@ -1014,50 +1504,60 @@ class _HomePageState extends State<HomePage>
         await _say(ans);
         return;
       }
-      await _say(result.error ??
-          'معذرت علی، جواب نہیں آیا۔ دوبارہ کوشش کریں۔');
+      await _say(result.error ?? 'معذرت علی، جواب نہیں آیا۔ دوبارہ کوشش کریں۔');
       return;
     }
-    await _say('معذرت علی، یہ بات سمجھ نہیں آئی۔ آپ کہہ سکتے ہیں: '
-        'وقت کیا ہے، لطیفہ سناؤ، آیت سناؤ، یوٹیوب کھولو، '
-        'نوٹ لکھو، یاد دہانی لگاؤ، یا تصویر دیکھو۔ '
-        'ہر سوال کے ذہین جواب کے لیے اوپر سیٹنگز میں اپنی مفت Gemini key ڈال دیں۔');
+    await _say(
+      'معذرت علی، یہ بات سمجھ نہیں آئی۔ آپ کہہ سکتے ہیں: '
+      'وقت کیا ہے، لطیفہ سناؤ، آیت سناؤ، یوٹیوب کھولو، '
+      'نوٹ لکھو، یاد دہانی لگاؤ، یا تصویر دیکھو۔ '
+      'ہر سوال کے ذہین جواب کے لیے اوپر سیٹنگز میں اپنی مفت Gemini key ڈال دیں۔',
+    );
   }
 
   Future<void> _pickImage(ImageSource source) async {
     final key = await _key();
     if (key.isEmpty) {
-      await _say('علی، تصویر دیکھنے کے لیے مفت Gemini key چاہیے۔ '
-          'اوپر سیٹنگز میں جا کر key ڈال دیں، پھر میں تصویر دیکھ کر بتاؤں گا۔');
+      await _say(
+        'علی، تصویر دیکھنے کے لیے مفت Gemini key چاہیے۔ '
+        'اوپر سیٹنگز میں جا کر key ڈال دیں، پھر میں تصویر دیکھ کر بتاؤں گا۔',
+      );
       return;
     }
     final img = await _picker.pickImage(
-        source: source, maxWidth: 1024, imageQuality: 80);
+      source: source,
+      maxWidth: 1024,
+      imageQuality: 80,
+    );
     if (img == null) return;
     _add('📷 تصویر بھیجی', true);
     setState(() => _thinking = true);
     _add('تصویر دیکھ رہا ہوں…', false);
     final bytes = await img.readAsBytes();
-    final mime =
-        img.path.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
-    final result =
-        await Brain.geminiVision(key, base64Encode(bytes), mime);
+    final mime = img.path.toLowerCase().endsWith('.png')
+        ? 'image/png'
+        : 'image/jpeg';
+    final result = await Brain.geminiVision(key, base64Encode(bytes), mime);
     final ans = result.text;
     setState(() {
       _thinking = false;
       _msgs.removeLast();
     });
-    await _say(ans ??
-        result.error ??
-        'معذرت علی، تصویر سمجھ نہیں آئی۔ دوبارہ کوشش کریں۔');
+    await _say(
+      ans ??
+          result.error ??
+          'معذرت علی، تصویر سمجھ نہیں آئی۔ دوبارہ کوشش کریں۔',
+    );
   }
 
   void _open(Widget page) {
     Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) =>
-                Directionality(textDirection: TextDirection.rtl, child: page)));
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            Directionality(textDirection: TextDirection.rtl, child: page),
+      ),
+    );
   }
 
   @override
@@ -1066,8 +1566,10 @@ class _HomePageState extends State<HomePage>
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
-        title: const Text('Dost — Your AI Assistant',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Dost — Your AI Assistant',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.note_alt_outlined),
@@ -1099,14 +1601,18 @@ class _HomePageState extends State<HomePage>
                 itemBuilder: (_, i) {
                   final m = _msgs[i];
                   return Align(
-                    alignment:
-                        m.mine ? Alignment.centerLeft : Alignment.centerRight,
+                    alignment: m.mine
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
                     child: Container(
                       margin: const EdgeInsets.symmetric(vertical: 5),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.82),
+                        maxWidth: MediaQuery.of(context).size.width * 0.82,
+                      ),
                       decoration: BoxDecoration(
                         color: m.mine ? _gold : _card,
                         borderRadius: BorderRadius.circular(18),
@@ -1114,11 +1620,14 @@ class _HomePageState extends State<HomePage>
                             ? null
                             : Border.all(color: _green2.withOpacity(0.5)),
                       ),
-                      child: Text(m.text,
-                          style: TextStyle(
-                              fontSize: 17,
-                              height: 1.7,
-                              color: m.mine ? Colors.black : Colors.white)),
+                      child: Text(
+                        m.text,
+                        style: TextStyle(
+                          fontSize: 17,
+                          height: 1.7,
+                          color: m.mine ? Colors.black : Colors.white,
+                        ),
+                      ),
                     ),
                   );
                 },
@@ -1128,27 +1637,28 @@ class _HomePageState extends State<HomePage>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                    _thinking
-                        ? 'دوست سوچ رہا ہے…'
-                        : (_partial.isEmpty
-                            ? 'سن رہا ہوں… بولیں علی'
-                            : _partial),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 17, color: _gold)),
+                  _thinking
+                      ? 'دوست سوچ رہا ہے…'
+                      : (_partial.isEmpty ? 'سن رہا ہوں… بولیں علی' : _partial),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 17, color: _gold),
+                ),
               ),
             const SizedBox(height: 6),
             // فوری بٹن
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(children: [
-                _chip('😄 لطیفہ', () => _handle('لطیفہ سناؤ')),
-                _chip('📖 آیت', () => _handle('آیت سناؤ')),
-                _chip('🕐 وقت', () => _handle('وقت کیا ہے')),
-                _chip('📷 کیمرہ', () => _pickImage(ImageSource.camera)),
-                _chip('🖼️ گیلری', () => _pickImage(ImageSource.gallery)),
-                _chip('📝 نوٹس', () => _open(const NotesPage())),
-              ]),
+              child: Row(
+                children: [
+                  _chip('😄 لطیفہ', () => _handle('لطیفہ سناؤ')),
+                  _chip('📖 آیت', () => _handle('آیت سناؤ')),
+                  _chip('🕐 وقت', () => _handle('وقت کیا ہے')),
+                  _chip('📷 کیمرہ', () => _pickImage(ImageSource.camera)),
+                  _chip('🖼️ گیلری', () => _pickImage(ImageSource.gallery)),
+                  _chip('📝 نوٹس', () => _open(const NotesPage())),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             AnimatedBuilder(
@@ -1173,22 +1683,28 @@ class _HomePageState extends State<HomePage>
                     border: Border.all(color: _gold, width: 4),
                     boxShadow: [
                       BoxShadow(
-                          color: _green2.withOpacity(0.55), blurRadius: 26)
+                        color: _green2.withOpacity(0.55),
+                        blurRadius: 26,
+                      ),
                     ],
                   ),
-                  child: Icon(_listening ? Icons.stop : Icons.mic,
-                      size: 56, color: Colors.white),
+                  child: Icon(
+                    _listening ? Icons.stop : Icons.mic,
+                    size: 56,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-                _listening
-                    ? 'روکنے کے لیے دوبارہ دبائیں'
-                    : _speaking
-                        ? 'دوست بول رہا ہے…'
-                        : 'مائیک دبا کر بولیں',
-                style: const TextStyle(fontSize: 15, color: Colors.white70)),
+              _listening
+                  ? 'روکنے کے لیے دوبارہ دبائیں'
+                  : _speaking
+                  ? 'دوست بول رہا ہے…'
+                  : 'مائیک دبا کر بولیں',
+              style: const TextStyle(fontSize: 15, color: Colors.white70),
+            ),
             const SizedBox(height: 18),
           ],
         ),
@@ -1248,31 +1764,43 @@ class _NotesPageState extends State<NotesPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           title: Text(reminder ? 'نئی یاد دہانی' : 'نیا نوٹ'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
                 controller: ctrl,
                 decoration: const InputDecoration(
-                    hintText: 'یہاں لکھیں…', border: OutlineInputBorder())),
-            if (reminder)
-              TextButton.icon(
-                icon: const Icon(Icons.access_time),
-                label: Text(time == null
-                    ? 'وقت چنیں (اختیاری)'
-                    : 'وقت: ${time!.format(ctx)}'),
-                onPressed: () async {
-                  final picked = await showTimePicker(
-                      context: ctx, initialTime: TimeOfDay.now());
-                  if (picked != null) setS(() => time = picked);
-                },
+                  hintText: 'یہاں لکھیں…',
+                  border: OutlineInputBorder(),
+                ),
               ),
-          ]),
+              if (reminder)
+                TextButton.icon(
+                  icon: const Icon(Icons.access_time),
+                  label: Text(
+                    time == null
+                        ? 'وقت چنیں (اختیاری)'
+                        : 'وقت: ${time!.format(ctx)}',
+                  ),
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                      context: ctx,
+                      initialTime: TimeOfDay.now(),
+                    );
+                    if (picked != null) setS(() => time = picked);
+                  },
+                ),
+            ],
+          ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('نہیں')),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('نہیں'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('محفوظ کریں')),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('محفوظ کریں'),
+            ),
           ],
         ),
       ),
@@ -1291,29 +1819,44 @@ class _NotesPageState extends State<NotesPage> {
   }
 
   Widget _section(String title, List<String> items, bool reminder) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(
-            child: Text(title,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
                 style: const TextStyle(
-                    fontSize: 19, fontWeight: FontWeight.bold, color: _gold))),
-        IconButton(
-            icon: const Icon(Icons.add_circle, color: _green2, size: 30),
-            onPressed: () => _addDialog(reminder)),
-      ]),
-      if (items.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-              'ابھی کچھ محفوظ نہیں۔ آواز سے کہیں: نوٹ لکھو… یا یاد دہانی لگاؤ…',
-              style: TextStyle(color: Colors.white60, height: 1.7)),
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: _gold,
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add_circle, color: _green2, size: 30),
+              onPressed: () => _addDialog(reminder),
+            ),
+          ],
         ),
-      ...items.asMap().entries.map((e) => Card(
+        if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'ابھی کچھ محفوظ نہیں۔ آواز سے کہیں: نوٹ لکھو… یا یاد دہانی لگاؤ…',
+              style: TextStyle(color: Colors.white60, height: 1.7),
+            ),
+          ),
+        ...items.asMap().entries.map(
+          (e) => Card(
             color: _card,
             child: ListTile(
               leading: Icon(reminder ? Icons.alarm : Icons.note, color: _gold),
-              title: Text(e.value,
-                  style: const TextStyle(fontSize: 16, height: 1.6)),
+              title: Text(
+                e.value,
+                style: const TextStyle(fontSize: 16, height: 1.6),
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
                 onPressed: () async {
@@ -1322,18 +1865,21 @@ class _NotesPageState extends State<NotesPage> {
                 },
               ),
             ),
-          )),
-      const SizedBox(height: 18),
-    ]);
+          ),
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          backgroundColor: _green,
-          foregroundColor: Colors.white,
-          title: const Text('نوٹس اور یاد دہانیاں')),
+        backgroundColor: _green,
+        foregroundColor: Colors.white,
+        title: const Text('نوٹس اور یاد دہانیاں'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -1388,8 +1934,10 @@ class _SettingsPageState extends State<SettingsPage> {
       });
     } catch (_) {
       if (mounted) {
-        setState(() => _voiceStatus =
-            '⚠️ سیٹنگز پڑھنے میں خرابی آئی، طے شدہ سیٹنگز چل رہی ہیں');
+        setState(
+          () => _voiceStatus =
+              '⚠️ سیٹنگز پڑھنے میں خرابی آئی، طے شدہ سیٹنگز چل رہی ہیں',
+        );
       }
     }
   }
@@ -1409,13 +1957,19 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() => _voiceStatus = '⏳ آن لائن آواز لا رہا ہوں…');
       }
       final result = await _speakOnline(
-          'السلام علیکم علی، میں آپ کا دوست ہوں', _player,
-          preset: _voiceName);
+        'السلام علیکم علی، میں آپ کا دوست ہوں',
+        _player,
+        preset: _voiceName,
+        forTest: true,
+      );
       if (mounted) {
-        setState(() => _voiceStatus = result.ok
-            ? '✅ آن لائن خوبصورت آواز چل رہی ہے ($_voiceName)'
-            : '⚠️ آن لائن آواز نہیں آئی (${result.message})، '
-                'فون والی آواز چل رہی ہے');
+        setState(
+          () => _voiceStatus = result.ok
+              ? '✅ ${result.message} ($_voiceName)'
+                    '${result.notice.isEmpty ? '' : '\n${result.notice}'}'
+              : '⚠️ آن لائن آواز نہیں آئی (${result.message})، '
+                    'فون والی آواز چل رہی ہے',
+        );
       }
       if (result.ok) return;
     } else if (mounted) {
@@ -1431,11 +1985,12 @@ class _SettingsPageState extends State<SettingsPage> {
       if (on) {
         // اجازتیں صاف مانگیں، زبردستی نہیں۔
         await p.setBool('bg_service', true);
-        await _configureBackgroundService()
-            .timeout(const Duration(seconds: 10));
-        await FlutterBackgroundService()
-            .startService()
-            .timeout(const Duration(seconds: 10));
+        await _configureBackgroundService().timeout(
+          const Duration(seconds: 10),
+        );
+        await FlutterBackgroundService().startService().timeout(
+          const Duration(seconds: 10),
+        );
       } else {
         await p.setBool('bg_service', false);
         FlutterBackgroundService().invoke('stop');
@@ -1461,31 +2016,40 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          backgroundColor: _green,
-          foregroundColor: Colors.white,
-          title: const Text('سیٹنگز')),
+        backgroundColor: _green,
+        foregroundColor: Colors.white,
+        title: const Text('سیٹنگز'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          const Text('🔑 ذہین جواب اور کیمرہ نظر (اختیاری، بالکل مفت)',
-              style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const Text(
+            '🔑 ذہین جواب، کیمرہ نظر اور خوبصورت آواز (اختیاری، بالکل مفت)',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: _gold,
+            ),
+          ),
           const SizedBox(height: 8),
           const Text(
-              'بغیر key کے بھی ایپ پوری چلتی ہے۔ ذہین گفتگو اور تصویر دیکھنے کے لیے مفت Gemini key لگائیں:\n'
-              '1) براؤزر میں aistudio.google.com کھولیں\n'
-              '2) اپنے Google اکاؤنٹ سے لاگ اِن کریں\n'
-              '3) "Get API key" دبائیں، پھر "Create API key"\n'
-              '4) key کاپی کر کے نیچے خانے میں پیسٹ کریں اور محفوظ کریں\n'
-              'key صرف آپ کے فون میں رہتی ہے، کسی کو نہ بھیجیں۔',
-              style: TextStyle(fontSize: 16, height: 1.9)),
+            'بغیر key کے بھی ایپ پوری چلتی ہے، مگر خوبصورت آواز، ذہین گفتگو اور تصویر دیکھنے کے لیے مفت Gemini key لگائیں:\n'
+            '1) براؤزر میں aistudio.google.com کھولیں\n'
+            '2) اپنے Google اکاؤنٹ سے لاگ اِن کریں\n'
+            '3) "Get API key" دبائیں، پھر "Create API key"\n'
+            '4) key کاپی کر کے نیچے خانے میں پیسٹ کریں اور محفوظ کریں\n'
+            'key صرف آپ کے فون میں رہتی ہے، کسی کو نہ بھیجیں۔',
+            style: TextStyle(fontSize: 16, height: 1.9),
+          ),
           const SizedBox(height: 14),
           TextField(
             controller: _ctrl,
             textDirection: TextDirection.ltr,
             obscureText: true,
             decoration: const InputDecoration(
-                labelText: 'Gemini API key', border: OutlineInputBorder()),
+              labelText: 'Gemini API key',
+              border: OutlineInputBorder(),
+            ),
           ),
           const SizedBox(height: 12),
           FilledButton(
@@ -1495,33 +2059,41 @@ class _SettingsPageState extends State<SettingsPage> {
               await p.setString('gemini_key', _ctrl.text.trim());
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('key محفوظ ہو گئی')));
+                  const SnackBar(content: Text('key محفوظ ہو گئی')),
+                );
               }
             },
             child: const Text('key محفوظ کریں', style: TextStyle(fontSize: 17)),
           ),
           const SizedBox(height: 30),
-          const Text('🎙️ دوست کی آواز چنیں',
-              style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const Text(
+            '🎙️ دوست کی آواز چنیں',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: _gold,
+            ),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             children: _voices.entries
-                .map((e) => ChoiceChip(
-                      label: Text(e.key, style: const TextStyle(fontSize: 16)),
-                      selected: _voiceName == e.key,
-                      selectedColor: _gold,
-                      onSelected: (_) async {
-                        setState(() {
-                          _voiceName = e.key;
-                          _pitch = e.value[0];
-                          _rate = e.value[1];
-                        });
-                        await _saveVoice();
-                        await _testVoice();
-                      },
-                    ))
+                .map(
+                  (e) => ChoiceChip(
+                    label: Text(e.key, style: const TextStyle(fontSize: 16)),
+                    selected: _voiceName == e.key,
+                    selectedColor: _gold,
+                    onSelected: (_) async {
+                      setState(() {
+                        _voiceName = e.key;
+                        _pitch = e.value[0];
+                        _rate = e.value[1];
+                      });
+                      await _saveVoice();
+                      await _testVoice();
+                    },
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 14),
@@ -1550,20 +2122,26 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           if (_voiceStatus.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(_voiceStatus,
-                style: const TextStyle(
-                    fontSize: 16, height: 1.8, color: _gold)),
+            Text(
+              _voiceStatus,
+              style: const TextStyle(fontSize: 16, height: 1.8, color: _gold),
+            ),
           ],
           const SizedBox(height: 18),
           SwitchListTile(
-            title: const Text('🌐 Online Khoobsurat Aawaz',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            title: const Text(
+              '🌐 Online Khoobsurat Aawaz',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
             subtitle: const Text(
-                'آن ہو تو جواب خوبصورت آن لائن آواز میں سنائی دے گا۔ '
-                'صرف جواب کا متن آواز بننے کے لیے باہر جاتا ہے؛ '
-                'آپ کے نوٹس اور ڈیٹا فون میں ہی رہتے ہیں۔ '
-                'انٹرنیٹ نہ ہو تو فون والی آواز خود چل جائے گی۔',
-                style: TextStyle(height: 1.8)),
+              'آن ہو تو پہلے آپ کی Gemini key سے خوبصورت آواز آئے گی۔ '
+              'اس کے لیے اوپر Gemini key محفوظ ہونا ضروری ہے۔ '
+              'صرف جواب کا متن آواز بننے کے لیے Google کو جاتا ہے؛ '
+              'key اور آپ کے نوٹس فون میں ہی رہتے ہیں۔ '
+              'Gemini آواز نہ آئے تو پرانی آن لائن آواز، اور وہ بھی نہ آئے '
+              'تو فون والی آواز چلے گی، وجہ اسکرین پر لکھا آئے گا۔',
+              style: TextStyle(height: 1.8),
+            ),
             value: _onlineVoice,
             activeColor: _gold,
             onChanged: (v) async {
@@ -1574,49 +2152,65 @@ class _SettingsPageState extends State<SettingsPage> {
             },
           ),
           SwitchListTile(
-            title: const Text('🔋 Background mein chalao',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            title: const Text(
+              '🔋 Background mein chalao',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
             subtitle: const Text(
-                'آن ہو تو ایپ بند یا چھوٹی کرنے پر بھی دوست چلتا رہے گا '
-                'اور نوٹیفکیشن میں ”دوست سن رہا ہے“ نظر آئے گا۔ '
-                'اس سے بیٹری کچھ زیادہ لگے گی۔',
-                style: TextStyle(height: 1.8)),
+              'آن ہو تو ایپ بند یا چھوٹی کرنے پر بھی دوست چلتا رہے گا '
+              'اور نوٹیفکیشن میں ”دوست سن رہا ہے“ نظر آئے گا۔ '
+              'اس سے بیٹری کچھ زیادہ لگے گی۔',
+              style: TextStyle(height: 1.8),
+            ),
             value: _bgService,
             activeColor: _gold,
             onChanged: _setBackground,
           ),
           const SizedBox(height: 30),
-          const Text('🔒 آپ کا ڈیٹا، صرف آپ کے فون میں',
-              style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const Text(
+            '🔒 آپ کا ڈیٹا، صرف آپ کے فون میں',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: _gold,
+            ),
+          ),
           const SizedBox(height: 8),
           const Text(
-              'یہ ایپ صرف آپ کے موبائل میں رہتی ہے۔ ہمارا کوئی سرور نہیں، '
-              'کوئی ٹریکنگ نہیں، اور آپ کا کوئی ڈیٹا کہیں اپ لوڈ نہیں ہوتا۔ '
-              'آپ کے نوٹس، یاد دہانیاں، سیٹنگز اور Gemini key — سب صرف '
-              'آپ کے فون کی اپنی میموری میں محفوظ رہتے ہیں۔\n\n'
-              'صرف ایک بات واضح رہے: جب آپ خود Gemini سے سوال پوچھیں یا '
-              'تصویر دکھائیں، تو وہ سوال یا تصویر جواب کے لیے Google Gemini '
-              'کو جاتی ہے۔ اگر آپ key نہ لگائیں تو ایپ مکمل آف لائن چلتی ہے '
-              'اور آپ کا ڈیٹا فون سے باہر بالکل نہیں جاتا۔',
-              style: TextStyle(fontSize: 16, height: 1.9)),
+            'یہ ایپ صرف آپ کے موبائل میں رہتی ہے۔ ہمارا کوئی سرور نہیں، '
+            'کوئی ٹریکنگ نہیں، اور آپ کا کوئی ڈیٹا کہیں اپ لوڈ نہیں ہوتا۔ '
+            'آپ کے نوٹس، یاد دہانیاں، سیٹنگز اور Gemini key — سب صرف '
+            'آپ کے فون کی اپنی میموری میں محفوظ رہتے ہیں۔\n\n'
+            'صرف ایک بات واضح رہے: جب آپ خود Gemini سے سوال پوچھیں، '
+            'تصویر دکھائیں یا خوبصورت آواز چلائیں، تو وہ سوال، تصویر یا '
+            'جواب کا متن Google Gemini کو جاتا ہے۔ key صرف فون میں رہتی ہے۔ '
+            'اگر آپ key نہ لگائیں اور آن لائن آواز بند رکھیں تو ایپ مکمل '
+            'آف لائن چلتی ہے اور آپ کا ڈیٹا فون سے باہر بالکل نہیں جاتا۔',
+            style: TextStyle(fontSize: 16, height: 1.9),
+          ),
           const SizedBox(height: 30),
-          const Text('🗣️ آواز کی کمانڈز',
-              style: TextStyle(
-                  fontSize: 19, fontWeight: FontWeight.bold, color: _gold)),
+          const Text(
+            '🗣️ آواز کی کمانڈز',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: _gold,
+            ),
+          ),
           const SizedBox(height: 8),
           const Text(
-              '• کچھ بھی پوچھیں (key ہو تو ذہین جواب)\n'
-              '• تصویر دیکھو / یہ کیا ہے؟ (کیمرہ کھلے گا)\n'
-              '• وقت کیا ہے؟ / آج کی تاریخ\n'
-              '• لطیفہ سناؤ / آیت سناؤ / حدیث سناؤ / قول سناؤ\n'
-              '• پانچ جمع تین کتنے ہوئے؟\n'
-              '• نوٹ لکھو کہ… / میرے نوٹس بتاؤ / نوٹ مٹاؤ\n'
-              '• یاد دہانی لگاؤ کہ… / میری یاد دہانیاں بتاؤ\n'
-              '• تلاش کرو … (گوگل کھلے گا)\n'
-              '• یوٹیوب کھولو / واٹس ایپ کھولو / فیس بک کھولو\n'
-              '• کال کرو 0300… / پیغام بھیجو',
-              style: TextStyle(fontSize: 16, height: 1.9)),
+            '• کچھ بھی پوچھیں (key ہو تو ذہین جواب)\n'
+            '• تصویر دیکھو / یہ کیا ہے؟ (کیمرہ کھلے گا)\n'
+            '• وقت کیا ہے؟ / آج کی تاریخ\n'
+            '• لطیفہ سناؤ / آیت سناؤ / حدیث سناؤ / قول سناؤ\n'
+            '• پانچ جمع تین کتنے ہوئے؟\n'
+            '• نوٹ لکھو کہ… / میرے نوٹس بتاؤ / نوٹ مٹاؤ\n'
+            '• یاد دہانی لگاؤ کہ… / میری یاد دہانیاں بتاؤ\n'
+            '• تلاش کرو … (گوگل کھلے گا)\n'
+            '• یوٹیوب کھولو / واٹس ایپ کھولو / فیس بک کھولو\n'
+            '• کال کرو 0300… / پیغام بھیجو',
+            style: TextStyle(fontSize: 16, height: 1.9),
+          ),
         ],
       ),
     );
@@ -1744,7 +2338,7 @@ class Brain {
         'ستمبر',
         'اکتوبر',
         'نومبر',
-        'دسمبر'
+        'دسمبر',
       ];
       return 'آج ${days[now.weekday - 1]} ہے، ${now.day} ${months[now.month - 1]} ${now.year}۔';
     }
@@ -1835,8 +2429,10 @@ class Brain {
     if (has(['کھولو', 'کھول', 'چلاؤ', 'open', 'kholo'])) {
       for (final e in apps.entries) {
         if (e.value.any(t.contains)) {
-          final ok = await launchUrl(Uri.parse(e.key),
-              mode: LaunchMode.externalApplication);
+          final ok = await launchUrl(
+            Uri.parse(e.key),
+            mode: LaunchMode.externalApplication,
+          );
           return ok ? 'جی علی، کھول دیا ہے۔' : 'معذرت علی، کھل نہیں سکی۔';
         }
       }
@@ -1920,14 +2516,17 @@ class Brain {
 
   /// نتیجہ: جواب یا اصل وجہ اردو میں۔ key کبھی لاگ نہیں ہوتی۔
   static Future<({String? text, String? error})> _geminiCall(
-      String key, List<Map<String, dynamic>> contents) async {
+    String key,
+    List<Map<String, dynamic>> contents,
+  ) async {
     String lastError = 'معذرت علی، جواب نہیں آیا۔ دوبارہ کوشش کریں۔';
     for (final model in _models) {
       try {
         final res = await http
             .post(
               Uri.parse(
-                  'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
+                'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
+              ),
               headers: {
                 'Content-Type': 'application/json',
                 'x-goog-api-key': key.trim(),
@@ -1935,8 +2534,8 @@ class Brain {
               body: jsonEncode({
                 'systemInstruction': {
                   'parts': [
-                    {'text': _persona}
-                  ]
+                    {'text': _persona},
+                  ],
                 },
                 'contents': contents,
               }),
@@ -1960,26 +2559,31 @@ class Brain {
           if (body.contains('api key') || body.contains('api_key')) {
             return (
               text: null,
-              error: 'معذرت علی، Gemini key درست نہیں لگ رہی۔ '
+              error:
+                  'معذرت علی، Gemini key درست نہیں لگ رہی۔ '
                   'سیٹنگز میں key دوبارہ دیکھ کر ڈالیں، '
-                  'شروع یا آخر میں خالی جگہ نہ ہو۔'
+                  'شروع یا آخر میں خالی جگہ نہ ہو۔',
             );
           }
-          lastError = 'معذرت علی، سوال قبول نہیں ہوا (${res.statusCode})۔ '
+          lastError =
+              'معذرت علی، سوال قبول نہیں ہوا (${res.statusCode})۔ '
               'دوبارہ کوشش کریں۔';
         } else if (res.statusCode == 404) {
           // یہ ماڈل بند ہو گیا ہے، اگلا آزمائیں۔
-          lastError = 'معذرت علی، Gemini ماڈل کا مسئلہ ہے۔ '
+          lastError =
+              'معذرت علی، Gemini ماڈل کا مسئلہ ہے۔ '
               'ایپ تازہ کر کے دوبارہ کوشش کریں۔';
           continue;
         } else if (res.statusCode == 429) {
           return (
             text: null,
-            error: 'معذرت علی، آج کی مفت حد پوری ہو گئی ہے۔ '
-                'کچھ دیر بعد دوبارہ کوشش کریں۔'
+            error:
+                'معذرت علی، آج کی مفت حد پوری ہو گئی ہے۔ '
+                'کچھ دیر بعد دوبارہ کوشش کریں۔',
           );
         } else if (res.statusCode >= 500) {
-          lastError = 'معذرت علی، Google کی طرف سے مسئلہ ہے '
+          lastError =
+              'معذرت علی، Google کی طرف سے مسئلہ ہے '
               '(${res.statusCode})۔ کچھ دیر بعد کوشش کریں۔';
         } else {
           lastError = 'معذرت علی، جواب نہیں آیا (${res.statusCode})۔';
@@ -1987,14 +2591,16 @@ class Brain {
       } on TimeoutException {
         return (
           text: null,
-          error: 'معذرت علی، انٹرنیٹ بہت سست ہے، جواب وقت پر نہیں آیا۔ '
-              'انٹرنیٹ تیز ہو تو دوبارہ پوچھیں۔'
+          error:
+              'معذرت علی، انٹرنیٹ بہت سست ہے، جواب وقت پر نہیں آیا۔ '
+              'انٹرنیٹ تیز ہو تو دوبارہ پوچھیں۔',
         );
       } catch (_) {
         return (
           text: null,
-          error: 'معذرت علی، انٹرنیٹ نہیں چل رہا لگتا ہے۔ '
-              'انٹرنیٹ چیک کر کے دوبارہ پوچھیں۔'
+          error:
+              'معذرت علی، انٹرنیٹ نہیں چل رہا لگتا ہے۔ '
+              'انٹرنیٹ چیک کر کے دوبارہ پوچھیں۔',
         );
       }
     }
@@ -2003,20 +2609,23 @@ class Brain {
 
   /// ذہین گفتگو — پچھلی باتیں یاد رکھ کر۔
   static Future<({String? text, String? error})> geminiChat(
-      String key, String question, List<Map<String, String>> history) {
+    String key,
+    String question,
+    List<Map<String, String>> history,
+  ) {
     final contents = <Map<String, dynamic>>[
       for (final h in history)
         {
           'role': h['role'],
           'parts': [
-            {'text': h['text']}
-          ]
+            {'text': h['text']},
+          ],
         },
       {
         'role': 'user',
         'parts': [
-          {'text': question}
-        ]
+          {'text': question},
+        ],
       },
     ];
     return _geminiCall(key, contents);
@@ -2024,7 +2633,10 @@ class Brain {
 
   /// کیمرہ نظر — تصویر دیکھ کر اردو میں بتانا۔
   static Future<({String? text, String? error})> geminiVision(
-      String key, String base64Image, String mime) {
+    String key,
+    String base64Image,
+    String mime,
+  ) {
     return _geminiCall(key, [
       {
         'role': 'user',
@@ -2032,13 +2644,13 @@ class Brain {
           {
             'text':
                 'اس تصویر میں کیا ہے؟ علی کو اردو میں آسان الفاظ میں بتائیں، '
-                    'اگر کوئی لکھائی ہو تو وہ بھی پڑھ کر سنائیں۔'
+                'اگر کوئی لکھائی ہو تو وہ بھی پڑھ کر سنائیں۔',
           },
           {
-            'inlineData': {'mimeType': mime, 'data': base64Image}
+            'inlineData': {'mimeType': mime, 'data': base64Image},
           },
-        ]
-      }
+        ],
+      },
     ]);
   }
 }
